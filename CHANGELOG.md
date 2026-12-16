@@ -5,6 +5,10 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Fixed
+
+- Restored the browser demo build by excluding Node.js crypto and filesystem imports.
+
 ## [0.6.3] - 2026-11-13
 
 ### Fixed

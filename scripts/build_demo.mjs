@@ -16,6 +16,11 @@ const buildOptions = {
 	bundle: true,
 	format: 'esm',
 	platform: 'browser',
+	define: {
+		'process.env.GHOSTPAW_SOULS_READINESS': 'undefined',
+		'process.env.GHOSTPAW_SOULS_STRICT': 'undefined',
+		'process.env.TZ': 'undefined',
+	},
 	target: ['es2022'],
 	sourcemap: true,
 	minify: !WATCH,
@@ -27,6 +32,9 @@ const buildOptions = {
 	entryNames: 'app',
 	assetNames: 'assets/[name]-[hash]',
 	alias: {
+		'node:crypto': EMPTY_MODULE,
+		'node:fs': EMPTY_MODULE,
+		'node:path': EMPTY_MODULE,
 		'node:sqlite': EMPTY_MODULE,
 		'node:https': EMPTY_MODULE,
 		'node:http': EMPTY_MODULE,
