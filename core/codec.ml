@@ -299,12 +299,14 @@ let revisions = Json.list revision
 
 (* {1 Publications} *)
 
+let trimmed (r : Publication.rendered) =
+  Json.record [ ("traitIds", ints r.left_out); ("essenceChars", num r.cut_off) ]
+
 let rendered_fields (r : Publication.rendered) =
   [
     ("text", text r.text);
     ("block", text r.block);
-    ( "trimmed",
-      Json.record [ ("traitIds", ints r.left_out); ("essenceChars", num r.cut_off) ] );
+    ("trimmed", trimmed r);
     ("current", text r.current);
     ("exists", bool r.exists);
   ]

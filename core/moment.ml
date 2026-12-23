@@ -124,7 +124,7 @@ let zone ~field ~now ~tz =
   let complain () = invalid (field ^ ": invalid time zone; expected IANA tz and " ^ forms) in
   match zone_name tz with
   | _ when not (Calendar.is_time now) -> complain ()
-  | None -> Zone.host
+  | None -> Zone.host ()
   | Some name -> ( match Zone.named name with Some zone -> zone | None -> complain ())
 
 let read value ~field ~now ~tz =

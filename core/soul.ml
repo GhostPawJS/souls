@@ -71,6 +71,11 @@ let by_name db name = Db.one db (select "name = ? AND deleted_at IS NULL") [ Db.
 let list db = Db.all db (select "deleted_at IS NULL ORDER BY name ASC") [] of_row
 let list_dormant db = Db.all db (select "deleted_at IS NOT NULL ORDER BY name ASC") [] of_row
 
+(** The references of all active souls that have one. *)
+let external_ids db =
+  Db.all db "SELECT external_id FROM souls WHERE external_id IS NOT NULL AND deleted_at IS NULL" []
+    (fun row -> Db.text row (Db.col 0 "external_id"))
+
 (* 8-4-4-4-12 hexadecimal digits *)
 let is_uuid text =
   let is_hex code =

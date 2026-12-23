@@ -124,6 +124,34 @@ let install db =
   revisions db;
   publications db
 
+(** What {!install} creates. *)
+let objects =
+  [
+    "souls"; "idx_souls_name"; "idx_souls_slug"; "idx_souls_deleted_at"; "idx_souls_external_id";
+    "souls_settings"; "soul_traits"; "idx_soul_traits_soul_id"; "idx_soul_traits_status";
+    "idx_soul_traits_merged_into"; "soul_levels"; "idx_soul_levels_soul_id";
+    "idx_soul_levels_soul_level"; "soul_shards"; "shard_souls"; "shard_citations"; "shard_tags";
+    "idx_shards_pending"; "idx_shard_souls_soul"; "idx_shard_citations_shard";
+    "idx_shard_citations_trait"; "idx_shard_tags_shard"; "idx_shard_tags_tag";
+    "idx_shard_idempotency"; "shard_fts"; "shard_fts_after_insert"; "shard_fts_after_update";
+    "shard_fts_after_delete"; "soul_revisions"; "soul_revision_shards"; "idx_revisions_soul";
+    "soul_publications"; "soul_reviews";
+  ]
+
+let count_objects =
+  "SELECT count(*) AS one FROM sqlite_master WHERE name IN ('" ^ Text.concat "','" objects ^ "')"
+
+(** The columns that files of early releases lack. *)
+let late_columns =
+  "SELECT external_id, faded_shard_ids, state_before, shard_citations.created_at, withdrawn_at, \
+   withdrawal_reason, superseded_by, occurred_at, inserted_at, idempotency_key, ref FROM souls, \
+   soul_levels, shard_citations, soul_shards LIMIT 0"
+
+(** Whether {!install} has nothing to do; finding out is far quicker than letting it try. *)
+let is_current db =
+  Db.one db count_objects [] (fun row -> Db.int row c_one) = Some (List.length objects)
+  && match Db.check db late_columns with () -> true | exception _ -> false
+
 (* {1 Traces} *)
 
 let trace_search db =

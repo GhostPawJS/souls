@@ -5,6 +5,7 @@ export { install as initSoulsTables } from '#melange/schema.js';
 export { initTraceTables, setSoulsConfig } from '#melange/write.js';
 export * from './errors.js';
 export * as errors from './errors.js';
+export * as ether from './ether.js';
 export * as read from './read.js';
 export * as skills from './skills.js';
 export * as soul from './soul.js';

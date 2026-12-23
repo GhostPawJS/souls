@@ -14,30 +14,39 @@ type code =
 [%%mel.raw
 {|
 class SoulsError extends Error {
+	static name = 'SoulsError'; // which minifying would change
 	name = 'SoulsError';
 }
 class SoulsNotFoundError extends SoulsError {
+	static name = 'SoulsNotFoundError';
 	name = 'SoulsNotFoundError';
 }
 class SoulsValidationError extends SoulsError {
+	static name = 'SoulsValidationError';
 	name = 'SoulsValidationError';
 }
 class SoulsStateError extends SoulsError {
+	static name = 'SoulsStateError';
 	name = 'SoulsStateError';
 }
 class SoulsConflictError extends SoulsStateError {
+	static name = 'SoulsConflictError';
 	name = 'SoulsConflictError';
 }
 class EtherError extends SoulsError {
+	static name = 'EtherError';
 	name = 'EtherError';
 }
 class EtherFetchError extends EtherError {
+	static name = 'EtherFetchError';
 	name = 'EtherFetchError';
 }
 class EtherParseError extends EtherError {
+	static name = 'EtherParseError';
 	name = 'EtherParseError';
 }
 class EtherNotFoundError extends EtherError {
+	static name = 'EtherNotFoundError';
 	name = 'EtherNotFoundError';
 }
 class CliUsageError extends Error {

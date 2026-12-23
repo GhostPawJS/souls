@@ -1,0 +1,19 @@
+; Apart from the engine, so that programs which never use the network need no libcurl.
+
+(rule
+ (with-stdout-to
+  system_libraries.sexp
+  (run ocaml %{dep:system_libraries.ml})))
+
+(library
+ (name souls_http)
+ (modes native)
+ (public_name ghostpaw-souls.http)
+ (libraries ghostpaw-souls.engine)
+ (c_library_flags
+  (:include system_libraries.sexp))
+ (foreign_stubs
+  (language c)
+  (names souls_http)
+  (flags
+   (:standard -O3 -Wall))))

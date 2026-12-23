@@ -29,10 +29,9 @@ CAMLnoret static void fail(sqlite3 *db) { fail_with(db, 0); }
 
 /* Connections */
 
-value souls_db_open(value path, value read_only) {
+value souls_db_open(value path) {
   sqlite3 *db = NULL;
-  int flags = SQLITE_OPEN_URI |
-              (Int_val(read_only) ? SQLITE_OPEN_READONLY : SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE);
+  int flags = SQLITE_OPEN_URI | SQLITE_OPEN_READWRITE | SQLITE_OPEN_CREATE;
   if (sqlite3_initialize() != SQLITE_OK) fail(NULL);
   if (sqlite3_open_v2(String_val(path), &db, flags, NULL) != SQLITE_OK) fail_with(db, 1);
   return HANDLE(db);

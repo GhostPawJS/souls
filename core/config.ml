@@ -27,13 +27,22 @@ let set db key value =
     "INSERT INTO souls_settings (key,value) VALUES (?,?) ON CONFLICT(key) DO UPDATE SET value=excluded.value"
     [ Db.of_text key; Db.of_text value ]
 
-let resolve_strict db = function
+let strict_by_environment () =
+  match Option.map Text.lowercase (Host.env "GHOSTPAW_SOULS_STRICT") with
+  | Some ("1" | "true" | "yes") -> Some true
+  | Some ("0" | "false" | "no") -> Some false
+  | _ -> None
+
+let resolve_strict db given =
+  match if given = None then strict_by_environment () else given with
   | Some strict -> strict
-  | None -> (
-      match Option.map Text.lowercase (Host.env "GHOSTPAW_SOULS_STRICT") with
-      | Some ("1" | "true" | "yes") -> true
-      | Some ("0" | "false" | "no") -> false
-      | _ -> get db "strict" = Some "true")
+  | None -> get db "strict" = Some "true"
+
+(** Where {!resolve_strict} has it from when a call says nothing. *)
+let strict_source db =
+  if strict_by_environment () <> None then "env"
+  else if get db "strict" <> None then "db"
+  else "default"
 
 let resolve_readiness db = function
   | Some name -> readiness name

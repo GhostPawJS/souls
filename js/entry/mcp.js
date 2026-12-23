@@ -2,10 +2,10 @@ import { own } from '#melange/mcp_api.js';
 import { serveMcpStdio } from './stdio.js';
 
 export {
-	soulsMcpInstructions,
-	createSoulsMcpServer,
 	createMcpServer,
+	createSoulsMcpServer,
 	latest as MCP_LATEST_PROTOCOL_VERSION,
+	soulsMcpInstructions,
 	supported as MCP_SUPPORTED_PROTOCOL_VERSIONS,
 } from '#melange/mcp_api.js';
 export { serveMcpStdio };

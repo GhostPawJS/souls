@@ -52,8 +52,14 @@ let skip_spaces : string -> int -> int =
 (** The longest runs without white space. *)
 let words text = match trim text with "" -> [] | inner -> Array.to_list (split inner spaces)
 
+(** A single space for every run of white space. *)
+let replace_spaces text = replace text spaces " "
+
+(** The order of JavaScript, which compares UTF-16 code units. *)
+let order : string -> string -> int = compare
+
 (** Single spaces between words, and none around them. *)
-let collapse_spaces text = trim (replace text spaces " ")
+let collapse_spaces text = trim (replace_spaces text)
 
 let foreign : pattern = [%mel.raw "/[^\\p{L}\\p{N}']+/u"]
 

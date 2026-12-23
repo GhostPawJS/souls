@@ -12,12 +12,17 @@ export function rows(db) {
 	const schema = all(
 		"SELECT type, name, tbl_name, sql FROM sqlite_master WHERE name NOT LIKE '%_fts_%' ORDER BY name",
 	);
-	const tables = schema.filter(([type, name]) => type === 'table' && !name.endsWith('_fts') && name !== 'sqlite_sequence');
+	const tables = schema.filter(
+		([type, name]) => type === 'table' && !name.endsWith('_fts') && name !== 'sqlite_sequence',
+	);
 	return {
 		schema,
 		...Object.fromEntries(
 			tables.map(([, name]) => {
-				const columns = db.prepare(`PRAGMA table_info(${name})`).all().map((column) => column.name);
+				const columns = db
+					.prepare(`PRAGMA table_info(${name})`)
+					.all()
+					.map((column) => column.name);
 				return [
 					name,
 					all(
@@ -39,9 +44,12 @@ export function dump(path) {
 	}
 }
 
-/** Names of the parts that differ, each with its first difference. */
-export function differences(left, right) {
-	const [a, b] = [dump(left), dump(right)];
+/** Names of the parts that differ, each with its first difference. `neutral` removes from the JSON of
+ * either side what is bound to differ. */
+export function differences(left, right, neutral = (json) => json) {
+	const [a, b] = [left, right].map((path, side) =>
+		JSON.parse(neutral(JSON.stringify(dump(path)), side)),
+	);
 	return [...new Set([...Object.keys(a), ...Object.keys(b)])]
 		.filter((part) => JSON.stringify(a[part]) !== JSON.stringify(b[part]))
 		.map((part) => {

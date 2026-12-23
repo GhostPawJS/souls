@@ -6,7 +6,7 @@ type row = statement
 type col = int
 type param = Null | Integer of int | Real of float | Text of string
 
-external sqlite_open : string -> int -> handle = "souls_db_open"
+external sqlite_open : string -> handle = "souls_db_open"
 external sqlite_close : handle -> unit = "souls_db_close"
 external sqlite_exec : handle -> string -> unit = "souls_db_exec"
 external sqlite_prepare : handle -> string -> statement = "souls_db_prepare"
@@ -30,7 +30,7 @@ type t = {
   handle : handle;
   statements : (string, cached) Hashtbl.t;
   mutable depth : int;
-  mutable patient : bool;
+  mutable patience : float option;  (** milliseconds to wait for other processes *)
   mutable running : int;  (** statements being stepped through right now *)
   mutable is_open : bool;
   mutable kept : kept list;  (** see {!Slot} *)
@@ -38,27 +38,9 @@ type t = {
 
 (* {1 Connections} *)
 
-type mode = Write | Read
-
-let connect path mode =
-  let handle = sqlite_open path (match mode with Write -> 0 | Read -> 1) in
-  { handle; statements = Hashtbl.create 32; depth = 0; patient = false; running = 0; is_open = true; kept = [] }
-
-let open_write path = connect path Write
-let open_read path = connect path Read
-
-(** Reads without locks or sidecar files; the file must not change meanwhile. *)
-let open_immutable path =
-  let uri = Buffer.create (String.length path + 32) in
-  Buffer.add_string uri "file://";
-  String.iter
-    (function
-      | ('a' .. 'z' | 'A' .. 'Z' | '0' .. '9' | '/' | '-' | '_' | '.' | '~') as c ->
-          Buffer.add_char uri c
-      | c -> Printf.bprintf uri "%%%02X" (Char.code c))
-    path;
-  Buffer.add_string uri "?immutable=1";
-  connect (Buffer.contents uri) Read
+(** Opens a file for writing, or for reading if that is all it allows, and creates it if need be. *)
+let open_ path =
+  { handle = sqlite_open path; statements = Hashtbl.create 32; depth = 0; patience = None; running = 0; is_open = true; kept = [] }
 
 let demand_open db = if not db.is_open then Fault.other "database is not open"
 
@@ -179,8 +161,9 @@ let change db sql params =
 
 (* {1 Transactions} *)
 
-(** Has write transactions wait for other processes; for connections that souls opened itself. *)
-let be_patient db = db.patient <- true
+(** Has write transactions wait for other processes, up to [timeout] milliseconds; for connections
+    that souls opened itself. *)
+let be_patient db ~timeout = db.patience <- Some timeout
 
 (** Commits when [body] answers [true], else rolls back, as any exception does; nested calls use
     savepoints. *)
@@ -194,8 +177,10 @@ let attempt db body =
       exec db ("RELEASE SAVEPOINT " ^ savepoint))
   in
   if depth > 0 then exec db ("SAVEPOINT " ^ savepoint)
-  else if db.patient then Patience.run (exec db) "BEGIN IMMEDIATE"
-  else exec db "BEGIN IMMEDIATE";
+  else (
+    match db.patience with
+    | Some timeout -> Patience.run (exec db) ~timeout "BEGIN IMMEDIATE"
+    | None -> exec db "BEGIN IMMEDIATE");
   db.depth <- depth + 1;
   match
     let keep = body () in

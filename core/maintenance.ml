@@ -21,3 +21,18 @@ let review_no_change ?reason db soul_id ~now =
       in
       ignore (Soul.stamp_attuned db soul_id ~now);
       { id; soul_id; reason; created_at = now })
+
+let c_id = Db.col 0 "id"
+let c_reason = Db.col 1 "reason"
+let c_created_at = Db.col 2 "created_at"
+
+(** All of them, the latest first. *)
+let reviews db soul_id =
+  Db.all db "SELECT id, reason, created_at FROM soul_reviews WHERE soul_id=? ORDER BY id DESC"
+    [ Db.of_int soul_id ] (fun row ->
+      {
+        id = Db.int row c_id;
+        soul_id;
+        reason = Db.text_opt row c_reason;
+        created_at = Db.real row c_created_at;
+      })

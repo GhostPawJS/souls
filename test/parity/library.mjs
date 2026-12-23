@@ -69,13 +69,28 @@ const text = () =>
 			? `${pick(sentences)}${chance(0.4) ? ` ${pick(words)}` : ''}${chance(0.1) ? '\n two  lines ' : ''}`
 			: Array.from({ length: 1 + below(8) }, () => pick(words)).join(' ');
 const secret = () => pick(['password: hunter22222', 'ghp_abcdefghijklmnopqrstuvwxyz0123456789']);
-const name = () => (chance(0.05) ? pick(['', ' ']) : `${pick(['Reviewer', 'Mentor', 'Fox'])} ${below(12)}`);
-const slug = () => pick([undefined, undefined, `slug-${below(12)}`, null, pick(['Bad Slug', '', 'a--b', '-a'])]);
+const name = () =>
+	chance(0.05) ? pick(['', ' ']) : `${pick(['Reviewer', 'Mentor', 'Fox'])} ${below(12)}`;
+const slug = () =>
+	pick([undefined, undefined, `slug-${below(12)}`, null, pick(['Bad Slug', '', 'a--b', '-a'])]);
 const external = () => pick([undefined, undefined, `ext-${below(9)}`, null, '']);
-const tag = () => pick(['deploy', 'Review ', 'ops', 'promise', 'belief', 'proj:a', 'proj:b', 'É', chance(0.1) ? ' ' : 'x']);
+const tag = () =>
+	pick([
+		'deploy',
+		'Review ',
+		'ops',
+		'promise',
+		'belief',
+		'proj:a',
+		'proj:b',
+		'É',
+		chance(0.1) ? ' ' : 'x',
+	]);
 const tags = () => pick([undefined, some(3, tag)]);
-const source = () => pick(['session', 'delegation', 'manual_review', chance(0.1) ? ' ' : 'feedback']);
-const now = () => pick([undefined, undefined, clock, clock + below(90) * day, clock - below(9) * day]);
+const source = () =>
+	pick(['session', 'delegation', 'manual_review', chance(0.1) ? ' ' : 'feedback']);
+const now = () =>
+	pick([undefined, undefined, clock, clock + below(90) * day, clock - below(9) * day]);
 const highest = { soul: 1, trait: 1, shard: 1, trace: 1 };
 const id = (kind) => (chance(0.03) ? pick([0, -1, 99999]) : 1 + below(highest[kind] + 1));
 const soul = () => id('soul');
@@ -84,8 +99,17 @@ const shard = () => id('shard');
 const trace = () => id('trace');
 const strict = () => pick([undefined, undefined, true, false]);
 const operator = () => pick([undefined, undefined, 'fox', ' ']);
-const reason = () => pick([undefined, 'Because it helps', chance(0.1) ? ' ' : 'done', chance(0.1) ? secret() : 'ok']);
-const zone = () => pick([undefined, undefined, 'Europe/Berlin', 'America/New_York', 'UTC', chance(0.1) ? 'Bad/Zone' : 'Asia/Kolkata']);
+const reason = () =>
+	pick([undefined, 'Because it helps', chance(0.1) ? ' ' : 'done', chance(0.1) ? secret() : 'ok']);
+const zone = () =>
+	pick([
+		undefined,
+		undefined,
+		'Europe/Berlin',
+		'America/New_York',
+		'UTC',
+		chance(0.1) ? 'Bad/Zone' : 'Asia/Kolkata',
+	]);
 const when = () =>
 	pick([
 		clock - below(20) * day,
@@ -174,7 +198,9 @@ const role = () => pick(['owner', 'counterpart', 'subject', 0, 1, 2, 'owner']);
 const weight = () => pick([undefined, undefined, null, 0, 0.5, 1, chance(0.2) ? 1.5 : 0.8]);
 const traceInput = () => ({
 	text: chance(0.05) ? secret() : chance(0.1) ? `${text()} `.repeat(20) : text(),
-	souls: chance(0.03) ? [] : [{ soulId: soul(), role: role() }, ...some(2, () => ({ soulId: soul(), role: role() }))],
+	souls: chance(0.03)
+		? []
+		: [{ soulId: soul(), role: role() }, ...some(2, () => ({ soulId: soul(), role: role() }))],
 	...maybe({
 		tags: tags(),
 		weight: weight(),
@@ -183,14 +209,24 @@ const traceInput = () => ({
 		supersedes: pick([undefined, undefined, null, trace()]),
 		mergedFrom: chance(0.1) ? some(2, trace) : undefined,
 		reason: reason(),
-		settle: chance(0.15) ? { as: pick(['done', 'dropped', chance(0.1) ? 'x' : 'done']), reason: 'was done', ...maybe({ at: when() }) } : undefined,
+		settle: chance(0.15)
+			? {
+					as: pick(['done', 'dropped', chance(0.1) ? 'x' : 'done']),
+					reason: 'was done',
+					...maybe({ at: when() }),
+				}
+			: undefined,
 		import: pick([undefined, undefined, true]),
 		updatedAt: chance(0.2) ? when() : undefined,
 		now: chance(0.2) ? when() : undefined,
 		tz: zone(),
 	}),
 });
-const traceContext = () => ({ now: chance(0.2) ? when() : undefined, tz: zone(), reason: reason() });
+const traceContext = () => ({
+	now: chance(0.2) ? when() : undefined,
+	tz: zone(),
+	reason: reason(),
+});
 const traceQuery = () => ({
 	soulId: pick([undefined, undefined, soul()]),
 	role: pick([undefined, undefined, role()]),
@@ -225,7 +261,14 @@ const target = () => ({
 
 const write = {
 	createSoul: () => [
-		{ name: name(), essence: text(), description: text(), slug: slug(), externalId: external(), now: now() },
+		{
+			name: name(),
+			essence: text(),
+			description: text(),
+			slug: slug(),
+			externalId: external(),
+			now: now(),
+		},
 	],
 	updateSoul: () => [
 		soul(),
@@ -273,8 +316,13 @@ const write = {
 	dropShards: () => [some(4, shardInput), maybe(readiness())],
 	citeShard: () => [shard(), trait(), maybe({ now: now() })],
 	revealShards: () => [some(4, shard), maybe({ now: now() })],
-	fadeExhaustedShards: () => [maybe({ now: now(), fadeCitationThreshold: pick([undefined, 1, 3]) })],
-	setSoulsConfig: () => [pick(['strict', 'readiness', 'x']), pick(['true', 'false', 'legacy', 'converged'])],
+	fadeExhaustedShards: () => [
+		maybe({ now: now(), fadeCitationThreshold: pick([undefined, 1, 3]) }),
+	],
+	setSoulsConfig: () => [
+		pick(['strict', 'readiness', 'x']),
+		pick(['true', 'false', 'legacy', 'converged']),
+	],
 	initTraceTables: () => [],
 	recordTrace: () => [traceInput()],
 	recordTraceBatch: () => [some(3, traceInput)],
@@ -294,7 +342,12 @@ const write = {
 	],
 	settleTrace: () => [
 		trace(),
-		{ as: pick(['done', 'dropped']), at: chance(0.3) ? when() : undefined, ...traceContext(), reason: 'over' },
+		{
+			as: pick(['done', 'dropped']),
+			at: chance(0.3) ? when() : undefined,
+			...traceContext(),
+			reason: 'over',
+		},
 	],
 	rollTrace: () => [
 		trace(),
@@ -311,7 +364,9 @@ const write = {
 	tagTrace: () => [trace(), some(3, tag), maybe(traceContext())],
 	untagTrace: () => [trace(), some(3, tag), { ...traceContext(), reason: 'wrong tag' }],
 	citeTrace: () => [shard(), trace(), maybe(traceContext())],
-	compactTraces: () => [maybe({ dryRun: pick([undefined, true]), vacuum: chance(0.1) || undefined })],
+	compactTraces: () => [
+		maybe({ dryRun: pick([undefined, true]), vacuum: chance(0.1) || undefined }),
+	],
 };
 const read = {
 	getSoul: () => [soul()],
@@ -352,11 +407,18 @@ const read = {
 	getLevelHistory: () => [soul()],
 	validateLevelUpPlan: withPlan,
 	getRevisionHistory: () => [
-		maybe({ soulId: pick([undefined, soul()]), traitId: pick([undefined, trait()]), limit: pick([undefined, 2, 5000]) }),
+		maybe({
+			soulId: pick([undefined, soul()]),
+			traitId: pick([undefined, trait()]),
+			limit: pick([undefined, 2, 5000]),
+		}),
 	],
 	listShards: () => [maybe(page())],
 	listShardsPage: () => [maybe(page())],
-	searchShards: () => [pick(['intent', 'intent OR tests', '"', '', 'review*', 'NOT', text()]), maybe(page())],
+	searchShards: () => [
+		pick(['intent', 'intent OR tests', '"', '', 'review*', 'NOT', text()]),
+		maybe(page()),
+	],
 	searchShardsPage: () => [pick(['intent', 'checks tests', '日本']), maybe(page())],
 	pendingShardCount: () => [soul()],
 	shardCountsBySource: () => [pick([undefined, soul()])],
@@ -380,20 +442,34 @@ const read = {
 	runMaintenance: () => [maybe({ ...readiness(), fadeCitationThreshold: pick([undefined, 1, 4]) })],
 	getTrace: () => [trace()],
 	listTraces: () => [maybe(traceQuery())],
-	searchTraces: () => [{ ...maybe(traceQuery()), query: pick(['intent', 'rev*', '', '%', '"', 'checks tests', 'done', 'é']) }],
+	searchTraces: () => [
+		{
+			...maybe(traceQuery()),
+			query: pick(['intent', 'rev*', '', '%', '"', 'checks tests', 'done', 'é']),
+		},
+	],
 	dueTraces: () => [
-		maybe({ ...traceQuery(), within: pick([undefined, '3d', '12h', '1.5d', 0, 9e8, '3', '-1d', -1]) }),
+		maybe({
+			...traceQuery(),
+			within: pick([undefined, '3d', '12h', '1.5d', 0, 9e8, '3', '-1d', -1]),
+		}),
 	],
 	traceChain: () => [trace()],
 	traceHistory: () => [trace()],
 	traceStats: () => [
-		maybe({ ...traceQuery(), withSoulId: pick([undefined, soul()]), halfLifeDays: pick([undefined, 5, 0]) }),
+		maybe({
+			...traceQuery(),
+			withSoulId: pick([undefined, soul()]),
+			halfLifeDays: pick([undefined, 5, 0]),
+		}),
 	],
 	changedSince: () => [when(), maybe(traceQuery())],
 	traceTablesExist: () => [],
 };
 const named = () =>
-	chance(0.6) ? soul() : pick([`slug-${below(12)}`, `ext:ext-${below(9)}`, name(), String(soul()), 'nobody']);
+	chance(0.6)
+		? soul()
+		: pick([`slug-${below(12)}`, `ext:ext-${below(9)}`, name(), String(soul()), 'nobody']);
 // Sometimes a field is missing or of a wrong type.
 const damaged = (input) => {
 	const names = Object.keys(input).filter((key) => input[key] !== undefined);
@@ -447,7 +523,17 @@ const handler = {
 		}),
 	}),
 	observeSoulToolHandler: () => {
-		const action = pick(['drop', 'drop', 'drop_batch', 'reveal', 'retract', 'supersede', 'show', 'history', 'odd']);
+		const action = pick([
+			'drop',
+			'drop',
+			'drop_batch',
+			'reveal',
+			'retract',
+			'supersede',
+			'show',
+			'history',
+			'odd',
+		]);
 		const item = () => ({ ...shardInput(), soulIds: [named(), ...some(1, named)] });
 		return {
 			action,
@@ -501,7 +587,15 @@ const handler = {
 		};
 	},
 	manageSoulToolHandler: () => ({
-		action: pick(['create', 'update', 'retire', 'awaken', 'config_set', 'config_get', 'config_list']),
+		action: pick([
+			'create',
+			'update',
+			'retire',
+			'awaken',
+			'config_set',
+			'config_get',
+			'config_list',
+		]),
 		name: pick([undefined, name()]),
 		essence: text2(),
 		description: text2(),
@@ -584,10 +678,16 @@ const run = ({ api, db }, group, called, args) => {
 	try {
 		const value =
 			group === 'other' ? api.read[called](...args) : api[group][called](db, ...args.map(revive));
-		if (called === 'reviewTracesToolHandler' && value.data?.mode && !args[0].query.trim() && !value.data.total)
+		if (
+			called === 'reviewTracesToolHandler' &&
+			value.data?.mode &&
+			!args[0].query.trim() &&
+			!value.data.total
+		)
 			value.data.mode = 'substring';
 		// Whether 0.6.3 notices that a blank query has no words depends on its query plan.
-		if (called === 'searchTraces' && !args[0].query.trim() && !value.total) value.mode = 'substring';
+		if (called === 'searchTraces' && !args[0].query.trim() && !value.total)
+			value.mode = 'substring';
 		return { value: plain(value), warnings: value?.warnings };
 	} catch (error) {
 		return describe(api, error);
@@ -596,7 +696,11 @@ const run = ({ api, db }, group, called, args) => {
 
 // Both sides write the same files, so each gets back what was there before it ran.
 const files = () =>
-	Object.fromEntries(readdirSync(home).sort().map((entry) => [entry, readFileSync(join(home, entry), 'utf8')]));
+	Object.fromEntries(
+		readdirSync(home)
+			.sort()
+			.map((entry) => [entry, readFileSync(join(home, entry), 'utf8')]),
+	);
 const restore = (kept) => {
 	for (const entry of readdirSync(home)) rmSync(join(home, entry));
 	for (const [entry, content] of Object.entries(kept)) writeFileSync(join(home, entry), content);
@@ -624,7 +728,9 @@ const compare = (label, [next, before]) => {
 };
 const plans = [
 	...[1, 2].flatMap(() => Object.entries(write).map((entry) => ['write', ...entry])),
-	...['createSoul', 'recordTrace', 'recordTrace', 'addTrait', 'addTrait', 'dropShards'].map((called) => ['write', called, write[called]]),
+	...['createSoul', 'recordTrace', 'recordTrace', 'addTrait', 'addTrait', 'dropShards'].map(
+		(called) => ['write', called, write[called]],
+	),
 	...Array.from({ length: 12 }, () => ['write', 'dropShard', write.dropShard]),
 	...Object.entries(read).map((entry) => ['read', ...entry]),
 	...[1, 2, 3].flatMap(() => Object.entries(handler).map((entry) => ['tools', ...entry])),

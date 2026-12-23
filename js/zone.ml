@@ -3,7 +3,7 @@
 type t
 
 (** The zone of this process. *)
-let host : t = [%mel.raw "undefined"]
+let host : unit -> t = [%mel.raw "() => undefined"]
 
 (** The zone of this name, if there is one. *)
 let named : string -> t option =

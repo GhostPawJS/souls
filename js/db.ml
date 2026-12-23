@@ -120,15 +120,16 @@ external set_depth : depths -> t -> int -> unit = "set" [@@mel.send]
 
 type patients
 
-let patients : patients = [%mel.raw "new WeakSet()"]
+let patients : patients = [%mel.raw "new WeakMap()"]
 
-external is_among : patients -> t -> bool = "has" [@@mel.send]
-external add_to : patients -> t -> unit = "add" [@@mel.send]
+external patience_of : patients -> t -> float option = "get"
+[@@mel.send] [@@mel.return undefined_to_opt]
 
-(** Has write transactions wait for other processes; for connections that souls opened itself. *)
-let be_patient db = add_to patients db
+external set_patience : patients -> t -> float -> unit = "set" [@@mel.send]
 
-let is_patient db = is_among patients db
+(** Has write transactions wait for other processes, up to [timeout] milliseconds; for connections
+    that souls opened itself. *)
+let be_patient db ~timeout = set_patience patients db timeout
 
 (** Commits when [body] answers [true], else rolls back, as any exception does; nested calls use
     savepoints. *)
@@ -142,8 +143,10 @@ let attempt db body =
       exec db ("RELEASE SAVEPOINT " ^ savepoint))
   in
   if depth > 0 then exec db ("SAVEPOINT " ^ savepoint)
-  else if is_patient db then Patience.run (exec db) "BEGIN IMMEDIATE"
-  else exec db "BEGIN IMMEDIATE";
+  else (
+    match patience_of patients db with
+    | Some timeout -> Patience.run (exec db) ~timeout "BEGIN IMMEDIATE"
+    | None -> exec db "BEGIN IMMEDIATE");
   set_depth depths db (depth + 1);
   match
     let keep = body () in
@@ -169,9 +172,10 @@ let transaction db body =
 
 (* {1 Opening} — command line and MCP server only. *)
 
-let sqlite_open : string -> bool -> t =
+(** Opens a file for writing, or for reading if that is all it allows, and creates it if need be. *)
+let open_ : string -> t =
   [%mel.raw
-    {|(path, readOnly) => {
+    {|path => {
 	const original = process.emitWarning;
 	process.emitWarning = (warning, ...rest) => {
 		const type = typeof rest[0] === 'object' ? rest[0]?.type : (rest[0] ?? warning?.name);
@@ -185,12 +189,5 @@ let sqlite_open : string -> bool -> t =
 	} finally {
 		process.emitWarning = original;
 	}
-	return new sqlite.DatabaseSync(path, { readOnly });
+	return new sqlite.DatabaseSync(path);
 }|}]
-
-let file_url : string -> string = [%mel.raw "path => process.getBuiltinModule('node:url').pathToFileURL(path).href"]
-let open_write path = sqlite_open path false
-let open_read path = sqlite_open path true
-
-(** Reads without locks or sidecar files; the file must not change meanwhile. *)
-let open_immutable path = sqlite_open (file_url path ^ "?immutable=1") true

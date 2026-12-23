@@ -53,20 +53,6 @@ value souls_file_kind(value path) {
   return Val_int(S_ISREG(info.st_mode) ? 1 : S_ISDIR(info.st_mode) ? 2 : 3);
 }
 
-value souls_fingerprint(value path) {
-  struct stat info;
-  char text[96];
-  if (stat(String_val(path), &info) != 0) return caml_alloc_string(0);
-#ifdef __APPLE__
-  struct timespec changed = info.st_ctimespec;
-#else
-  struct timespec changed = info.st_ctim;
-#endif
-  snprintf(text, sizeof text, "%llu:%lld.%09ld", (unsigned long long)info.st_ino,
-           (long long)changed.tv_sec, (long)changed.tv_nsec);
-  return caml_copy_string(text);
-}
-
 static const char *error_name(int code) {
   switch (code) {
   case ENOENT: return "ENOENT";
@@ -160,16 +146,7 @@ value souls_read(value fd, value buffer) {
 }
 
 value souls_mkdir(value path) {
-  return caml_copy_string(mkdir(String_val(path), 0700) == 0 ? "" : error_name(errno));
-}
-
-value souls_create_private(value path) {
-  int fd = open(String_val(path), O_WRONLY | O_CREAT | O_EXCL | O_CLOEXEC, 0600);
-  if (fd >= 0)
-    close(fd);
-  else if (errno != EEXIST)
-    fail("open", String_val(path));
-  return Val_unit;
+  return caml_copy_string(mkdir(String_val(path), 0777) == 0 ? "" : error_name(errno));
 }
 
 /* The permissions of a file, or -1 if there is none. */

@@ -1,17 +1,12 @@
 (** The process environment of the command line and the MCP server. *)
 
-type build = { variant : string; target : string option }
+type build = { variant : string; target : string }
 
 external isatty : int -> bool = "souls_isatty" [@@noalloc]
-external real_path : string -> string = "souls_realpath"
 external user_home : unit -> string = "souls_user_home"
-
-(** Inode and change time; empty when the file is gone. *)
-external fingerprint : string -> string = "souls_fingerprint"
 
 external kind : string -> int = "souls_file_kind" [@@noalloc]
 external mkdir : string -> string = "souls_mkdir"
-external create_private : string -> unit = "souls_create_private"
 
 (** Writes everything, waiting for a slow reader; answers the system's complaint or "". *)
 external write : int -> string -> string = "souls_write"
@@ -31,11 +26,11 @@ external random : int -> string = "souls_random"
 (* The stubs raise errors that this module registers. *)
 let _ : exn -> string = Fault.message
 
-let build = { variant = "binary"; target = Some Target.name }
+let build = { variant = "binary"; target = Target.name }
 let env name = Option.map Unicode.of_bytes (Sys.getenv_opt name)
 let argv () = List.map Unicode.of_bytes (List.tl (Array.to_list Sys.argv))
 let exists path = kind path > 0
-let is_file path = kind path = 1
+let is_directory path = kind path = 2
 
 (* {1 Streams} *)
 
@@ -67,6 +62,7 @@ let finish code =
     if code = 0 then 1 else code)
 
 let stdin_is_tty () = isatty 0
+let stdout_is_tty () = isatty 1
 
 let chunk = Bytes.create 65536
 let start = ref 0
@@ -158,7 +154,7 @@ let dirname path =
   | Some 0 -> "/"
   | Some at -> String.sub path 0 (trim at)
 
-(** Creates missing directories privately; returns the system's error code on failure. *)
+(** Creates missing directories; returns the system's error code on failure. *)
 let rec make_directory path =
   (* Whatever went wrong, another process may have created it meanwhile. *)
   let attempt () = match mkdir path with "" -> None | _ when kind path = 2 -> None | code -> Some code in
@@ -166,3 +162,33 @@ let rec make_directory path =
   | Some "ENOENT" when dirname path <> path -> (
       match make_directory (dirname path) with None -> attempt () | failure -> failure)
   | outcome -> outcome
+
+(** The path that a [file:] URL names. *)
+let path_of_url url =
+  let rest = String.sub url 5 (String.length url - 5) in
+  let until stop text = match String.index_opt text stop with Some at -> String.sub text 0 at | None -> text in
+  let rest = until '?' (until '#' rest) in
+  let host, path =
+    if String.starts_with ~prefix:"//" rest then
+      match String.index_from_opt rest 2 '/' with
+      | Some at -> (String.sub rest 2 (at - 2), String.sub rest at (String.length rest - at))
+      | None -> (String.sub rest 2 (String.length rest - 2), "/")
+    else ("", rest)
+  in
+  if host <> "" && String.lowercase_ascii host <> "localhost" then
+    Fault.other ({|File URL host must be "localhost" or empty on |} ^ Target.system);
+  let hex at = int_of_string_opt ("0x" ^ String.sub path at 2) in
+  let decoded = Buffer.create (String.length path) in
+  let rec decode at =
+    if at < String.length path then
+      match if path.[at] = '%' && at + 2 < String.length path then hex (at + 1) else None with
+      | Some 0x2f -> Fault.other "File URL path must not include encoded / characters"
+      | Some code ->
+          Buffer.add_char decoded (Char.chr code);
+          decode (at + 3)
+      | None ->
+          Buffer.add_char decoded path.[at];
+          decode (at + 1)
+  in
+  decode 0;
+  normalize ("/" ^ Buffer.contents decoded)

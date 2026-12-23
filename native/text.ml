@@ -48,6 +48,20 @@ let replace_all text pattern replacement =
       go 0 first;
       Buffer.contents buffer
 
+(** The order of JavaScript, which compares UTF-16 code units: characters beyond the first plane
+    come before the last ones on it. *)
+let order a b =
+  let rank text at = if at < String.length text then Char.code text.[at] else -1 in
+  let rec from at =
+    let left = rank a at and right = rank b at in
+    if left <> right then
+      let place byte = if byte >= 0xf0 then 2 * 0xed + 1 else 2 * byte in
+      if place left = place right then compare left right else compare (place left) (place right)
+    else if left < 0 then 0
+    else from (at + 1)
+  in
+  from 0
+
 (** The longest runs without white space. *)
 let words text =
   let size = String.length text in
@@ -63,6 +77,15 @@ let words text =
   in
   next 0
 
+
+(** Every run of white space becomes a single space. *)
+let replace_spaces text =
+  let inner = String.concat " " (words text) in
+  if text = "" then ""
+  else if inner = "" then " "
+  else
+    let last = String.length (Unicode.trim_end text) < String.length text in
+    (if Unicode.space_end text 0 > 0 then " " else "") ^ inner ^ if last then " " else ""
 
 (** Single spaces between words, and none around them. *)
 let collapse_spaces text = String.concat " " (words text)
