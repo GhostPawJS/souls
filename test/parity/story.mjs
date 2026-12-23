@@ -209,5 +209,15 @@ export const story = [
 		],
 	]),
 	[['trace', 'list']],
+	// A file without traces has none due, in whatever zone.
+	[['--db', 'none.db', 'soul', 'create', 'Ada', '--essence', 'e', '--description', 'd']],
+	...['Bogus', 'Europe/Berlin'].flatMap((zone) => [
+		[['--db', 'none.db', 'trace', 'due', '--tz', zone]],
+		[['--db', 'none.db', 'trace', 'due', '--within', '99999999d', '--tz', zone]],
+	]),
+	[['soul', 'show', '4294967297']],
+	[['soul', 'retire', '4294967297']],
+	[['trace', 'list', '--offset', '3000000000']],
+	[['trace', 'due', '--offset', '3000000000']],
 	[['soul', 'list']],
 ];

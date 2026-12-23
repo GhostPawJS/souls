@@ -166,6 +166,21 @@ export const edges = [
 		['write', 'rollTrace', [1, { nextDue: now, text: odd }]],
 	]),
 	trace({ reason: 'top', settle: { as: 'done', reason: 'own' } }),
+	// 32 bits are not enough to tell souls and pages apart.
+	...['4294967297', '2147483649', '99999999999999999999'].flatMap((soulId) => [
+		tool('manageSoul', { action: 'retire', soulId }),
+		tool('inspectSoulsItem', { soulId }),
+	]),
+	tool('reviewTraces', { view: 'list', offset: 3000000000 }),
+	['read', 'listTracesPage', [{ offset: 4294967296, limit: 1 }]],
+	...[[2], 2].map((mergedFrom) =>
+		tool('traceSoul', {
+			action: 'record',
+			text: 'Merged',
+			souls: [{ soul: 1, role: 'owner' }],
+			mergedFrom,
+		}),
+	),
 	// Rolling supersedes the rolled trace, whatever else is asked for.
 	...[[2, 3], [1], [], 2, null, [0, 'x']].flatMap((supersedes, at) => {
 		const text = `Rolled ${at}`;

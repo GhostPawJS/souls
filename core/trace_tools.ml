@@ -93,8 +93,11 @@ let prepare db input =
   in
   let parents = Json.get input "supersedes" in
   let fields =
+    let action = Json.to_text (Json.get input "action") in
     (* A trace that rolls another forward supersedes that one, whatever is asked for. *)
-    if (not (Json.is_array parents)) || Json.to_text (Json.get input "action") = "roll" then fields
+    if action = "roll" then fields
+    else if not (Json.is_array parents) then
+      if action = "record" then List.filter (fun (name, _) -> name <> "mergedFrom") fields else fields
     else
       let first, others =
         match Json.items parents with

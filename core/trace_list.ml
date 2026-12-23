@@ -55,8 +55,9 @@ let bounds ?(default = 100.) options =
   (limit, options.offset)
 
 let next_offset ~offset ~shown ~total =
-  let stop = int_of_float offset + shown in
-  if stop < total then Some stop else None
+  if offset < float_of_int total && int_of_float offset + shown < total then
+    Some (int_of_float offset + shown)
+  else None
 
 (* {1 Filters} *)
 
@@ -162,10 +163,10 @@ let due db ?(within = default_within) options =
     Fault.raise_ Validation "within must be non-negative";
   let due_by = Num.trunc (now +. within) in
   if not (Calendar.is_time due_by) then Fault.range "Invalid time value";
-  if (Calendar.of_time due_by).year > 9999 then Moment.fail "dueBefore";
-  Moment.check_zone options.context ~field:"dueBefore";
   if not (Schema.has_traces db) then empty
-  else
+  else (
+    if (Calendar.of_time due_by).year > 9999 then Moment.fail "dueBefore";
+    Moment.check_zone options.context ~field:"dueBefore";
     let found = bare db { options with state = Some Open } ~due_by ~order:" ORDER BY t.due_at,t.id" in
     let limit = if options.all then no_limit else limit in
     let traces = Slice.window ~offset:options.offset ~limit found |> Trace.complete_all db in
@@ -174,7 +175,7 @@ let due db ?(within = default_within) options =
       traces;
       total;
       next = next_offset ~offset:options.offset ~shown:(List.length traces) ~total;
-    }
+    })
 
 (* {1 Searches} *)
 

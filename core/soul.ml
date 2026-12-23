@@ -101,7 +101,10 @@ let resolve db reference =
       @ (if is_external then [ "external ref" ] else [])
       @ kinds)
   in
-  let by_number () = if is_number then id_of (find db (int_of_float (Num.of_text reference))) else None in
+  (* In JavaScript, int_of_float would keep 32 bits, and find somebody else. *)
+  let by_number () =
+    if is_number then id_of (find db (Json.to_int (Json.number (Num.of_text reference)))) else None
+  in
   let by_prefix () =
     if is_external then
       id_of (by_external_id db (Text.sub reference 4 (Text.length reference - 4)))
