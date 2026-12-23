@@ -11,6 +11,23 @@ type t = {
   json : Json.t;  (** the schema exactly as published *)
 }
 
+(** Reads a schema in its published form. *)
+let rec of_json json =
+  let field name = Json.get json name in
+  let list name = Json.items (field name) in
+  let kind = field "type" and description = field "description" in
+  {
+    types =
+      (if Json.is_text kind then [ Json.to_text kind ] else List.map Json.to_text (Json.items kind));
+    description = (if Json.is_text description then Some (Json.to_text description) else None);
+    properties = List.map (fun (name, value) -> (name, of_json value)) (Json.fields (field "properties"));
+    required = List.map Json.to_text (list "required");
+    enum = list "enum";
+    items = (if Json.is_object (field "items") then Some (of_json (field "items")) else None);
+    one_of = List.map of_json (list "oneOf");
+    json;
+  }
+
 let any =
   {
     types = [];
@@ -23,53 +40,51 @@ let any =
     json = Json.record [];
   }
 
-let scalar kind description =
+let make ?description ?types fields schema =
+  let described = match description with Some it -> [ ("description", Json.text it) ] | None -> [] in
+  let kind =
+    match types with
+    | None -> []
+    | Some [ kind ] -> [ ("type", Json.text kind) ]
+    | Some kinds -> [ ("type", Json.list Json.text kinds) ]
+  in
   {
-    any with
-    types = [ kind ];
-    description = Some description;
-    json = Json.record [ ("type", Json.text kind); ("description", Json.text description) ];
+    schema with
+    types = Option.value types ~default:[];
+    description;
+    json = Json.record (kind @ fields @ described);
   }
 
-let string = scalar "string"
-let number = scalar "number"
-let integer = scalar "integer"
-let boolean = scalar "boolean"
+(** A value of one type that needs no words. *)
+let plain kind = make ~types:[ kind ] [] any
 
-let enum values description =
-  let values = List.map Json.text values in
-  {
-    (string description) with
-    enum = values;
-    json =
-      Json.record
-        [
-          ("type", Json.text "string");
-          ("enum", Json.list Fun.id values);
-          ("description", Json.text description);
-        ];
-  }
+let described kind description = make ~types:[ kind ] ~description [] any
+let string = described "string"
+let number = described "number"
+let integer = described "integer"
+let boolean = described "boolean"
 
-let array items description =
-  {
-    any with
-    types = [ "array" ];
-    description = Some description;
-    items = Some items;
-    json =
-      Json.record
-        [
-          ("type", Json.text "array");
-          ("items", items.json);
-          ("description", Json.text description);
-        ];
-  }
+let choice ?description kind values =
+  make ?description ~types:[ kind ] [ ("enum", Json.list Fun.id values) ] { any with enum = values }
 
-let object_ properties ~required description =
+let enum ?description values = choice ?description "string" (List.map Json.text values)
+
+let list_of ?description ?(types = [ "array" ]) items =
+  make ?description ~types [ ("items", items.json) ] { any with items = Some items }
+
+let one_of ?description branches =
+  make ?description
+    [ ("oneOf", Json.list (fun branch -> branch.json) branches) ]
+    { any with one_of = branches }
+
+let object_ ?description ?(required = []) properties =
+  let described =
+    match description with Some description -> Json.text description | None -> Json.undefined
+  in
   {
     any with
     types = [ "object" ];
-    description = Some description;
+    description;
     properties;
     required;
     json =
@@ -78,28 +93,18 @@ let object_ properties ~required description =
           ("type", Json.text "object");
           ("properties", Json.record (List.map (fun (name, schema) -> (name, schema.json)) properties));
           ("required", Json.list Json.text required);
-          ("description", Json.text description);
+          ("description", described);
         ];
   }
 
-(** Reads a schema supplied by a caller of the generic MCP server. *)
-let rec of_json json =
-  let field name = Json.get json name in
-  let list name = Json.items (field name) in
-  let kind = field "type" in
-  {
-    types =
-      (if Json.is_text kind then [ Json.to_text kind ] else List.map Json.to_text (Json.items kind));
-    description = (if Json.is_text (field "description") then Some (Json.to_text (field "description")) else None);
-    properties = List.map (fun (name, value) -> (name, of_json value)) (Json.fields (field "properties"));
-    required = List.map Json.to_text (list "required");
-    enum = list "enum";
-    items = (if Json.is_object (field "items") then Some (of_json (field "items")) else None);
-    one_of = List.map of_json (list "oneOf");
-    json;
-  }
+(** The same object with other or additional properties. *)
+let extend schema properties =
+  let merged =
+    List.fold_left (fun all (name, property) -> Json.assign all name property) schema.properties properties
+  in
+  object_ ?description:schema.description ~required:schema.required merged
 
-let kind_name schema = match schema.types with kind :: _ -> kind | [] -> ""
+let kind_name schema = match schema.types with [] -> None | types -> Some (Text.concat "," types)
 
 let matches input = function
   | "object" -> Json.is_object input
@@ -113,20 +118,23 @@ let matches input = function
 
 (** Problems in document order; the empty list means valid. *)
 let rec validate ?(path = "$") schema input =
-  if not (List.is_empty schema.types) && not (List.exists (matches input) schema.types) then
+  if not (List.is_empty schema.types || List.exists (matches input) schema.types) then
     [ path ^ ": expected " ^ Text.concat "," schema.types ]
   else
     let enum =
-      if List.is_empty schema.enum then []
-      else
+      let is_known () =
         let printed = Json.print input in
-        if List.exists (fun value -> Json.print value = printed) schema.enum then []
-        else [ path ^ ": expected one of " ^ Json.print (Json.list Fun.id schema.enum) ]
+        List.exists (fun value -> Json.print value = printed) schema.enum
+      in
+      if List.is_empty schema.enum || is_known () then []
+      else [ path ^ ": expected one of " ^ Json.print (Json.list Fun.id schema.enum) ]
     in
     let branches =
-      if not (List.is_empty schema.one_of) && not (List.exists (fun s -> List.is_empty (validate ~path s input)) schema.one_of)
-      then [ path ^ ": must match at least one schema branch" ]
-      else []
+      let fits branch = List.is_empty (validate ~path branch input) in
+      if List.is_empty schema.one_of || List.exists fits schema.one_of then []
+      else
+        let name branch = Option.value (kind_name branch) ~default:"valid value" in
+        [ path ^ ": expected " ^ Text.concat " or " (List.map name schema.one_of) ]
     in
     let nested =
       if Json.is_object input then
@@ -143,11 +151,10 @@ let rec validate ?(path = "$") schema input =
       else
         match schema.items with
         | Some items when Json.is_array input ->
-            List.mapi
-              (fun index value ->
-                validate ~path:(path ^ "[" ^ string_of_int index ^ "]") items value)
-              (Json.items input)
-            |> List.concat_map Fun.id
+            Json.items input
+            |> List.mapi (fun index value ->
+                   validate ~path:(path ^ "[" ^ Num.show index ^ "]") items value)
+            |> List.concat
         | _ -> []
     in
     enum @ branches @ nested

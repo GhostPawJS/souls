@@ -1,0 +1,15 @@
+export {
+	bootstrapNewSoulSkill,
+	defineSoulsSkill,
+	detectAndFixRegressionSkill,
+	executeLevelUpPlanSkill,
+	getSoulsSkillByName,
+	judgeConsolidationVersusPromotionSkill,
+	listSoulsSkills,
+	observeBehaviorWellSkill,
+	produceTraitProposalsFromEvidenceSkill,
+	recordAndSettleTracesSkill,
+	reviewSoulHealthSkill,
+	runMaintenancePassSkill,
+	soulsSkills,
+} from '#melange/skills.js';

@@ -255,9 +255,10 @@ let within input =
         Num.of_text digits *. if is "d" then 86400000. else 3600000.)
     input
 
-(** What asks for due traces; complains about the page before the window. *)
+(** What asks for due traces; complains about the present and the page before the window. *)
 let due input =
   let options = traces input in
+  ignore (Moment.now options.context);
   Trace_list.check_bounds (Option.value options.limit ~default:0.) options.offset;
   (options, within input)
 

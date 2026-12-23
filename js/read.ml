@@ -114,7 +114,7 @@ let searchTraces db options =
 
 let dueTraces db options =
   let options, within = Input.due options in
-  Codec.traces (Trace_list.due db options ?within)
+  Codec.traces (Trace_list.due db options ?within).traces
 
 let traceChain db id = Codec.chain (Trace_report.chain db id)
 let traceHistory db id = Codec.trace_history (Trace.history db id)

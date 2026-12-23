@@ -392,6 +392,175 @@ const read = {
 	changedSince: () => [when(), maybe(traceQuery())],
 	traceTablesExist: () => [],
 };
+const named = () =>
+	chance(0.6) ? soul() : pick([`slug-${below(12)}`, `ext:ext-${below(9)}`, name(), String(soul()), 'nobody']);
+// Sometimes a field is missing or of a wrong type.
+const damaged = (input) => {
+	const names = Object.keys(input).filter((key) => input[key] !== undefined);
+	const kept = Object.fromEntries(names.map((key) => [key, input[key]]));
+	if (chance(0.06)) delete kept[pick(names)];
+	if (chance(0.04)) kept[pick(names)] = pick([null, 7.5, 'text', [], {}, false, '']);
+	return chance(0.01) ? pick([null, [], 'text', undefined]) : kept;
+};
+const gate = () => {
+	const { readiness: kind, minClusterSize, minSourceDiversity, minSpreadDays } = readiness();
+	return { readiness: kind, minClusterSize, minSourceDiversity, minSpreadDays };
+};
+const text2 = () => pick([undefined, text()]);
+const links = () => some(2, () => ({ soul: named(), role: role() }));
+const traceFields = () => {
+	const { souls: _souls, supersedes, mergedFrom: _merged, ...input } = traceInput();
+	return {
+		...input,
+		souls: [{ soul: named(), role: role() }, ...links()],
+		...(supersedes === undefined ? {} : { supersedes: chance(0.3) ? some(3, trace) : supersedes }),
+	};
+};
+const handler = {
+	searchSoulsToolHandler: () => ({
+		...page(),
+		offset: pick([undefined, undefined, 1, 3]),
+		limit: pick([undefined, 1, 5]),
+		soulId: pick([undefined, named()]),
+		query: pick([undefined, 'intent', 'NOT', 'checks tests', '']),
+	}),
+	reviewSoulsToolHandler: () => ({
+		view: pick(['list', 'maintenance', 'readiness', 'history']),
+		...maybe({
+			...gate(),
+			soulId: pick([undefined, named()]),
+			noChange: pick([undefined, undefined, true, false]),
+			reason: reason(),
+		}),
+	}),
+	inspectSoulsItemToolHandler: () => ({
+		soulId: named(),
+		...maybe({
+			...gate(),
+			order: pick([undefined, 'citations', 'density']),
+			full: pick([undefined, true]),
+			maxMembersPerCluster: pick([undefined, 1, 0]),
+			history: pick([undefined, true, false]),
+			includeEvidence: pick([undefined, true, false]),
+			includeProvenance: pick([undefined, true, false]),
+		}),
+	}),
+	observeSoulToolHandler: () => {
+		const action = pick(['drop', 'drop', 'drop_batch', 'reveal', 'retract', 'supersede', 'show', 'history', 'odd']);
+		const item = () => ({ ...shardInput(), soulIds: [named(), ...some(1, named)] });
+		return {
+			action,
+			...(action === 'drop' ? item() : {}),
+			...maybe({
+				...gate(),
+				tz: zone(),
+				now: now(),
+				id: shard(),
+				by: pick([undefined, shard()]),
+				reason: reason(),
+				traceIds: chance(0.3) ? some(2, trace) : undefined,
+				shards: some(3, item),
+				shardIds: some(3, shard),
+			}),
+		};
+	},
+	refineSoulToolHandler: () => ({
+		action: pick([
+			'refine_with_evidence',
+			'add_trait',
+			'revise_trait',
+			'revert_trait',
+			'reactivate_trait',
+			'cite_shard',
+			'stamp_attuned',
+		]),
+		soulId: named(),
+		traitId: pick([undefined, trait()]),
+		principle: text2(),
+		provenance: text2(),
+		shardIds: pick([undefined, some(3, shard)]),
+		shardId: pick([undefined, shard()]),
+		...maybe({
+			...gate(),
+			strict: strict(),
+			operator: operator(),
+			reason: reason(),
+			traitLimit: limit(),
+			expectedRevision: pick([undefined, undefined, 0]),
+			refineAction: pick([undefined, 'add', 'revise']),
+		}),
+	}),
+	levelUpSoulToolHandler: () => {
+		const soulId = soul();
+		return {
+			action: pick(['validate', 'execute', 'revert']),
+			soulId,
+			plan: pick([undefined, plan(soulId)]),
+			...maybe({ ...gate(), traitLimit: limit(), strict: strict() }),
+		};
+	},
+	manageSoulToolHandler: () => ({
+		action: pick(['create', 'update', 'retire', 'awaken', 'config_set', 'config_get', 'config_list']),
+		name: pick([undefined, name()]),
+		essence: text2(),
+		description: text2(),
+		soulId: pick([undefined, named()]),
+		...maybe({
+			...gate(),
+			slug: slug() ?? undefined,
+			externalId: external() ?? undefined,
+			key: pick([undefined, 'strict', 'readiness', 'x']),
+			value: pick(['true', 'false', 'legacy', 'converged']),
+			strict: strict(),
+			operator: operator(),
+			reason: reason(),
+			shardIds: some(2, shard),
+		}),
+	}),
+	traceSoulToolHandler: () => ({
+		action: pick([
+			'record',
+			'record',
+			'revise',
+			'settle',
+			'link',
+			'unlink',
+			'tag',
+			'untag',
+			'cite',
+			'roll',
+			'record_batch',
+			'compact',
+		]),
+		...traceFields(),
+		...maybe({
+			id: trace(),
+			traceId: trace(),
+			shardId: shard(),
+			nextDue: when(),
+			as: pick([undefined, 'done', 'dropped']),
+			at: chance(0.2) ? when() : undefined,
+			items: some(3, () => damaged(traceFields())).filter((item) => item && !Array.isArray(item)),
+			batchLines: pick([undefined, [4, 9]]),
+			dryRun: pick([undefined, true]),
+		}),
+	}),
+	reviewTracesToolHandler: () => ({
+		view: pick(['list', 'search', 'due', 'show', 'history', 'chain', 'changed', 'stats']),
+		id: pick([undefined, trace(), trace()]),
+		...maybe({
+			...traceQuery(),
+			since: when(),
+			soulId: pick([undefined, named()]),
+			soul: pick([undefined, named()]),
+			withSoul: pick([undefined, named()]),
+			withSoulId: pick([undefined, named()]),
+			within: pick([undefined, '3d', '90d', '12h', '3']),
+			halfLifeDays: pick([undefined, 5, 0]),
+		}),
+	}),
+};
+for (const [called, make] of Object.entries(handler)) handler[called] = () => [damaged(make())];
 const other = { getTraitLimit: () => [maybe({ traitLimit: limit() })] };
 
 const describe = (api, error) => ({
@@ -403,17 +572,19 @@ const describe = (api, error) => ({
 	known: error instanceof Error,
 });
 // Rows straight from SQLite have no prototype; whether one has is not part of any promise.
-const plain = (value) =>
-	Array.isArray(value)
-		? value.map(plain)
-		: value && typeof value === 'object' && Object.getPrototypeOf(value) === null
-			? { ...value }
-			: value;
+const plain = (value) => {
+	if (Array.isArray(value)) return value.map(plain);
+	if (Object.getPrototypeOf(value ?? 0) === null) return { ...value };
+	if (Object.getPrototypeOf(value ?? 0) !== Object.prototype) return value;
+	return Object.fromEntries(Object.entries(value).map(([key, part]) => [key, plain(part)]));
+};
 const revive = (value) => (value === undefined ? value : structuredClone(value));
 const run = ({ api, db }, group, called, args) => {
 	try {
 		const value =
 			group === 'other' ? api.read[called](...args) : api[group][called](db, ...args.map(revive));
+		if (called === 'reviewTracesToolHandler' && value.data?.mode && !args[0].query.trim() && !value.data.total)
+			value.data.mode = 'substring';
 		// Whether 0.6.3 notices that a blank query has no words depends on its query plan.
 		if (called === 'searchTraces' && !args[0].query.trim() && !value.total) value.mode = 'substring';
 		return { value: plain(value), warnings: value?.warnings };
@@ -434,9 +605,10 @@ let differences = 0;
 let failures = 0;
 const messages = new Map();
 const compare = (label, [next, before]) => {
-	if (before.error) {
+	const problem = before.error ?? before.value?.error?.message;
+	if (problem) {
 		failures++;
-		const kind = before.error.replace(/\d+/g, '#').slice(0, 70);
+		const kind = problem.replace(/\d+/g, '#').slice(0, 70);
 		messages.set(kind, (messages.get(kind) ?? 0) + 1);
 	}
 	if (isDeepStrictEqual(next, before) && JSON.stringify(next) === JSON.stringify(before)) return;
@@ -454,6 +626,7 @@ const plans = [
 	...['createSoul', 'recordTrace', 'recordTrace', 'addTrait', 'addTrait', 'dropShards'].map((called) => ['write', called, write[called]]),
 	...Array.from({ length: 12 }, () => ['write', 'dropShard', write.dropShard]),
 	...Object.entries(read).map((entry) => ['read', ...entry]),
+	...[1, 2, 3].flatMap(() => Object.entries(handler).map((entry) => ['tools', ...entry])),
 	...Object.entries(other).map((entry) => ['other', ...entry]),
 ];
 const tables = { soul: 'souls', trait: 'soul_traits', shard: 'soul_shards', trace: 'soul_traces' };
@@ -468,7 +641,7 @@ for (let call = 0; call < Number(calls); call++) {
 		return { ...result, files: files() };
 	});
 	compare(`${called}(${JSON.stringify(args)})`, results);
-	if (group === 'write' && call % 20 === 0)
+	if (group !== 'read' && call % 20 === 0)
 		compare(
 			`database after ${call + 1} calls, last ${called}(${JSON.stringify(args)})`,
 			sides.map((side) => ({ value: rows(side.db) })),

@@ -1,6 +1,8 @@
 // The public surface of @ghostpaw/souls. All behaviour comes from the OCaml core.
 
-export { ensure as initSoulsTables } from '#melange/schema.js';
+export { getSoulsConfig, resolveStrict, traceTablesExist } from '#melange/read.js';
+export { install as initSoulsTables } from '#melange/schema.js';
+export { initTraceTables, setSoulsConfig } from '#melange/write.js';
 export * from './errors.js';
 export * as errors from './errors.js';
 export * as read from './read.js';

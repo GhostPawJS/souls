@@ -164,11 +164,17 @@ let due db ?(within = default_within) options =
   if not (Calendar.is_time due_by) then Fault.other "Invalid time value";
   if (Calendar.of_time due_by).year > 9999 then Moment.fail "dueBefore";
   Moment.check_zone options.context ~field:"dueBefore";
-  if not (Schema.has_traces db) then []
+  if not (Schema.has_traces db) then empty
   else
-    bare db { options with state = Some Open } ~due_by ~order:" ORDER BY t.due_at,t.id"
-    |> Slice.window ~offset:options.offset ~limit:(if options.all then no_limit else limit)
-    |> Trace.complete_all db
+    let found = bare db { options with state = Some Open } ~due_by ~order:" ORDER BY t.due_at,t.id" in
+    let limit = if options.all then no_limit else limit in
+    let traces = Slice.window ~offset:options.offset ~limit found |> Trace.complete_all db in
+    let total = List.length found in
+    {
+      traces;
+      total;
+      next = next_offset ~offset:options.offset ~shown:(List.length traces) ~total;
+    }
 
 (* {1 Searches} *)
 
@@ -249,7 +255,7 @@ let commitments db soul_id ~only_due ~now =
     { any with soul_id = Some soul_id; context = { now = Option.map (fun t -> Moment.At t) now; tz = None } }
   in
   let traces =
-    if only_due then due db options
+    if only_due then (due db options).traces
     else if Schema.has_traces db then bare db { options with state = Some Open }
     else []
   in
