@@ -418,7 +418,8 @@ const traceFields = () => {
 };
 const handler = {
 	searchSoulsToolHandler: () => ({
-		...page(),
+		status: page().status,
+		tags: page().tags,
 		offset: pick([undefined, undefined, 1, 3]),
 		limit: pick([undefined, 1, 5]),
 		soulId: pick([undefined, named()]),

@@ -266,29 +266,21 @@ let revise db id (input : revision) context =
         ];
       finish db id "revise" ~reason:(Some reason) ~now)
 
-(** Settles a trace and starts the next one in its place. *)
-let roll ?(state = Trace.Done) ?reason ?at ?text ~next_due db id context =
+(** Settles a trace and starts [next] in its place, with the same souls, tags and weight, and the
+    same text unless another is given. *)
+let roll ?text db id settlement next context =
   Db.transaction db (fun () ->
       let before = Trace.get db id in
       check_supersedes db id;
-      ignore
-        (settle db id
-           { state; reason = Option.value reason ~default:"rolled forward"; at }
-           context);
+      ignore (settle db id settlement context);
       record db
         {
+          next with
           text = Option.value text ~default:before.text;
           souls = List.map (fun (link : Trace.link) -> (link.soul_id, link.role)) before.souls;
           tags = before.tags;
           weight = before.weight;
-          created_at = None;
-          updated_at = None;
-          due_at = Some next_due;
           supersedes = Some id;
-          merged_from = [];
-          reason;
-          settlement = None;
-          is_import = false;
         }
         context)
 
