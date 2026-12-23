@@ -1,6 +1,7 @@
 // Runs the same command lines against two CLIs and reports every difference in stdout, stderr and
 // exit code. A native candidate reads the shared clock through a library that `dune build @clock`
 // makes and FROZEN_CLOCK=_build/default/test/frozen_clock.so names.
+// With RECORD=test/surface/recorded_cli.json, the answers of the reference are kept for the tests.
 // Usage: node test/parity/cli.mjs <candidate> <reference.js> [seed] [commands]
 import { spawnSync } from 'node:child_process';
 import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
@@ -22,7 +23,7 @@ const pick = (list) => list[Math.floor(random() * list.length)];
 // Both processes see the same clock, which advances by a few hours per command.
 let clock = 1_780_000_000_000;
 const frozen = new URL('./frozen_clock.mjs', import.meta.url).pathname;
-const { FROZEN_CLOCK } = process.env;
+const { FROZEN_CLOCK, RECORD } = process.env;
 const frozenLibrary = FROZEN_CLOCK ? resolve(FROZEN_CLOCK) : '';
 const command = (file) =>
 	file.endsWith('.js') ? [process.execPath, ['--import', frozen, file]] : [file, []];
@@ -414,11 +415,15 @@ const withInput = [
 let total = 0;
 let failures = 0;
 const statuses = {};
+const recorded = [];
 function compare(args, input, env) {
 	const a = run(candidate, 'a', args, input, env);
 	const b = run(reference, 'b', args, input, env);
 	statuses[b.status] = (statuses[b.status] ?? 0) + 1;
 	total++;
+	const { stdout, stderr, status } = b;
+	const said = [stdout, stderr].map((text) => scrub(text, 'b'));
+	recorded.push([clock, args, input ?? '', env ?? {}, status, ...said]);
 	clock += Math.floor(random() * 4e7);
 	for (const key of ['stdout', 'stderr', 'status']) {
 		const [left, right] = [a[key], b[key]].map((value, index) =>
@@ -436,22 +441,21 @@ function compare(args, input, env) {
 		return;
 	}
 }
-for (const name of ['a', 'b']) {
-	const file = (path, content) => writeFileSync(join(root, name, path), content);
-	mkdirSync(join(root, name));
-	file('essence.txt', 'From a file. ÄÖ\n');
-	file('prompt.md', '# Prompt\n<!-- souls:begin -->\nold\n<!-- souls:end -->\nrest\n');
-	file('ids.txt', 'a-1\nc-3\r\n\n');
-	file(
-		'batch.jsonl',
+const files = {
+	'essence.txt': 'From a file. ÄÖ\n',
+	'prompt.md': '# Prompt\n<!-- souls:begin -->\nold\n<!-- souls:end -->\nrest\n',
+	'ids.txt': 'a-1\nc-3\r\n\n',
+	'batch.jsonl':
 		'{"text":"one","souls":[{"soul":1}]}\n\n{"text":"two","souls":[{"soul":"Fox"}],"tags":["x"]}\n',
-	);
-	file('bad.jsonl', '{"text":"one","souls":[{"soul":1}]}\nnope\n');
-	file('shards.json', '[{"content":"from file","source":"f","soulIds":[1]}]');
-	file(
-		'shards.jsonl',
+	'bad.jsonl': '{"text":"one","souls":[{"soul":1}]}\nnope\n',
+	'shards.json': '[{"content":"from file","source":"f","soulIds":[1]}]',
+	'shards.jsonl':
 		'{"content":"l1","source":"f","soulIds":[1]}\n{"content":"l2","source":"f","soulIds":[1]}',
-	);
+};
+for (const name of ['a', 'b']) {
+	mkdirSync(join(root, name));
+	for (const [path, content] of Object.entries(files))
+		writeFileSync(join(root, name, path), content);
 }
 if (commands === 'fixed') {
 	for (let n = 0; n < 4; n++) compare(create());
@@ -474,7 +478,7 @@ if (commands === 'fixed') {
 	// Errors about URLs have a class of their own in Node.js, which only `call` shows.
 	for (const db of ['file://host/x.db', 'file:///nope%2Fx.db', 'file://localhost/dev/null/x.db'])
 		compare(['soul', 'list'], '', { GHOSTPAW_SOULS_DB: db });
-	compare(['--db', pathToFileURL(join(root, 'shared x.db')).href, 'soul', 'list']);
+	if (!RECORD) compare(['--db', pathToFileURL(join(root, 'shared x.db')).href, 'soul', 'list']);
 } else
 	for (let n = 0; n < Number(commands); n++)
 		compare([...pick(n < 10 ? steps.slice(0, 3) : steps)(), ...output()]);
@@ -486,6 +490,11 @@ for (const problem of differences(
 	failures++;
 	console.log(`✗ database ${problem}`);
 }
+if (RECORD)
+	writeFileSync(
+		RECORD,
+		`{\n"files": ${JSON.stringify(files)},\n"steps": [\n${recorded.map((step) => JSON.stringify(step)).join(',\n')}\n]}\n`,
+	);
 rmSync(root, { recursive: true });
 console.log(`${total} commands, ${failures} differences, exit codes ${JSON.stringify(statuses)}`);
 process.exitCode = failures ? 1 : 0;

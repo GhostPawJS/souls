@@ -308,7 +308,7 @@ let%test_unit "a catalogue is fetched, searched and left alone when nothing chan
     String.split_on_char '\n' it |> List.exists (fun line -> String.trim line = "if-none-match: \"v1\""));
   check "follows" (String.starts_with ~prefix:"GET /moved " (List.nth requests 1))
 
-let%test_unit "what goes wrong on the way is an error, and keeps the entries" =
+let%test_unit "what goes wrong on the way is an error, and keeps the entries [budget 1s: waits for a silent server]" =
   let says expected = function
     | Souls.Error (Ether_fetch, message) -> message = expected
     | _ -> false
@@ -328,3 +328,39 @@ let%test_unit "what goes wrong on the way is an error, and keeps the entries" =
   (* Nobody listens on a port that was just given back. *)
   let url, _ = with_server [] Fun.id in
   with_catalogue url (fun db -> fails (is_error Ether_fetch) (fun () -> refresh db))
+
+let%test_unit "whoever waits for a lock lets the holder work [budget 3s: a lock held for a while]" =
+  let folder = Filename.temp_dir "souls-library" "" in
+  let path = Filename.concat folder "souls.db" in
+  Souls.with_open path (fun holder ->
+      let soul = reviewer holder in
+      let is_held = Atomic.make false in
+      let waiting =
+        List.map
+          (fun write ->
+            Domain.spawn (fun () ->
+                Souls.with_open path (fun db ->
+                    while not (Atomic.get is_held) do Domain.cpu_relax () done;
+                    write db)))
+          [
+            (fun db -> Souls.Config.set db "strict" "true");
+            (fun db -> ignore (Souls.Soul.stamp_attuned db ~now soul.id));
+            (fun db -> ignore (drop db soul.id "Waited for it"));
+          ]
+      in
+      let start = Unix.gettimeofday () in
+      Souls.transaction holder (fun () ->
+          ignore (drop holder soul.id "Held it");
+          Atomic.set is_held true;
+          (* Collecting garbage needs every domain that runs OCaml code. *)
+          while Unix.gettimeofday () -. start < 0.2 do
+            ignore (Sys.opaque_identity (List.init 1000 string_of_int))
+          done);
+      check "the holder was not stopped" (Unix.gettimeofday () -. start < 1.5);
+      List.iter Domain.join waiting;
+      check "all have written"
+        (Souls.Config.get holder "strict" = Some "true"
+        && Souls.Shard.pending_count holder soul.id = 2
+        && (Option.get (Souls.Soul.find holder soul.id)).last_attuned_at = Some now));
+  Array.iter (fun name -> Sys.remove (Filename.concat folder name)) (Sys.readdir folder);
+  Sys.rmdir folder

@@ -64,5 +64,7 @@ test('null and NaN are refused with the reason, not taken for something left out
 	const owner = [{ soulId: 1, role: 'owner' as const }];
 	refused(() => write.recordTrace(db, { text: 'W', souls: owner, weight: Number.NaN }), /weight/);
 	assert.equal(read.listShards(db).length, 1);
+	const marker = null as unknown as string;
+	assert.equal(read.diffSoul(db, 1, '-', marker, 'a').markerFound, false);
 	db.close();
 });

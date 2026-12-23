@@ -141,41 +141,10 @@ let depths : depths = [%mel.raw "new WeakMap()"]
 external depth_of : depths -> t -> int option = "get" [@@mel.send] [@@mel.return undefined_to_opt]
 external set_depth : depths -> t -> int -> unit = "set" [@@mel.send]
 
-(** Commits when [body] answers [true], else rolls back, as any exception does; nested calls use
-    savepoints. *)
-let attempt db body =
-  let depth = Option.value (depth_of depths db) ~default:0 in
-  let savepoint = "souls_" ^ string_of_int depth in
-  let undo () =
-    if depth = 0 then exec db "ROLLBACK"
-    else (
-      exec db ("ROLLBACK TO SAVEPOINT " ^ savepoint);
-      exec db ("RELEASE SAVEPOINT " ^ savepoint))
-  in
-  if depth > 0 then exec db ("SAVEPOINT " ^ savepoint)
-  else patiently db (fun () -> exec db "BEGIN IMMEDIATE");
-  set_depth depths db (depth + 1);
-  match
-    let keep = body () in
-    if keep then exec db (if depth = 0 then "COMMIT" else "RELEASE SAVEPOINT " ^ savepoint)
-    else undo ();
-    keep
-  with
-  | keep ->
-      set_depth depths db depth;
-      keep
-  | exception error ->
-      (try undo () with _ -> ());
-      set_depth depths db depth;
-      Fault.rethrow error
-
 let transaction db body =
-  let result = ref None in
-  ignore
-    (attempt db (fun () ->
-         result := Some (body ());
-         true));
-  Option.get !result
+  let depth = Option.value (depth_of depths db) ~default:0 in
+  Nesting.transaction ~exec:(exec db) ~patiently:(patiently db) ~depth
+    ~set_depth:(set_depth depths db) body
 
 (* {1 Opening} — command line and MCP server only. *)
 

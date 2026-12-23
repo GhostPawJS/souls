@@ -16,7 +16,7 @@ let renderPublication db id options =
   Codec.rendered (Publication.prepare db id (Input.prompt options) (Input.target options))
 
 let diffSoul db id file marker content =
-  let marker = Json.to_text (Given.default (Json.text "souls") marker) in
+  let marker = if Json.is_nullish marker then "souls" else Json.to_text marker in
   Codec.difference
     (if Json.is_nullish content then Publication.compare_file db id file ~marker
      else Publication.compare db id (Json.to_text content) ~marker)

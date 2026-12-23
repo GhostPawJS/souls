@@ -1,17 +1,26 @@
 // Calls every library function of two builds with the same random arguments and compares
 // results, thrown errors and the resulting database.
 //   node test/parity/library.mjs <candidate dist> <reference dist> [seed] [calls]
-import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
+// With RECORD=test/recorded_library.json, the answers of the reference are kept for the tests.
+import {
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	realpathSync,
+	rmSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
-import { isDeepStrictEqual } from 'node:util';
+import { call, isSame } from '../support/replay.ts';
 import { rows } from './database.mjs';
 
 const [candidate, reference] = process.argv.slice(2, 4).map((path) => resolve(path));
 const [seed = '1', calls = '3000'] = process.argv.slice(4);
 const load = (directory) => import(pathToFileURL(join(directory, 'index.js')));
+const record = resolve(process.env.RECORD ?? '');
 const home = mkdtempSync(join(tmpdir(), 'souls-parity-'));
 process.chdir(home);
 const sides = await Promise.all(
@@ -659,40 +668,15 @@ const handler = {
 for (const [called, make] of Object.entries(handler)) handler[called] = () => [damaged(make())];
 const other = { getTraitLimit: () => [maybe({ traitLimit: limit() })] };
 
-const describe = (api, error) => ({
-	error: String(error),
-	name: error?.name,
-	code: error?.code,
-	exit: error?.exitCode,
-	domain: api.isSoulsError(error),
-	known: error instanceof Error,
-});
-// Rows straight from SQLite have no prototype; whether one has is not part of any promise.
-const plain = (value) => {
-	if (Array.isArray(value)) return value.map(plain);
-	if (Object.getPrototypeOf(value ?? 0) === null) return { ...value };
-	if (Object.getPrototypeOf(value ?? 0) !== Object.prototype) return value;
-	return Object.fromEntries(Object.entries(value).map(([key, part]) => [key, plain(part)]));
-};
-const revive = (value) => (value === undefined ? value : structuredClone(value));
 const run = ({ api, db }, group, called, args) => {
-	try {
-		const value =
-			group === 'other' ? api.read[called](...args) : api[group][called](db, ...args.map(revive));
-		if (
-			called === 'reviewTracesToolHandler' &&
-			value.data?.mode &&
-			!args[0].query.trim() &&
-			!value.data.total
-		)
-			value.data.mode = 'substring';
-		// Whether 0.6.3 notices that a blank query has no words depends on its query plan.
-		if (called === 'searchTraces' && !args[0].query.trim() && !value.total)
-			value.mode = 'substring';
-		return { value: plain(value), warnings: value?.warnings };
-	} catch (error) {
-		return describe(api, error);
-	}
+	const result = call(api, db, group, called, args);
+	const { value } = result;
+	// Whether 0.6.3 notices that a blank query has no words depends on its query plan.
+	const isBlank = () => !args[0].query.trim() && !(value.data ?? value).total;
+	if (called === 'reviewTracesToolHandler' && value?.data?.mode && isBlank())
+		value.data.mode = 'substring';
+	if (called === 'searchTraces' && value && isBlank()) value.mode = 'substring';
+	return result;
 };
 
 // Both sides write the same files, so each gets back what was there before it ran.
@@ -707,6 +691,8 @@ const restore = (kept) => {
 	for (const [entry, content] of Object.entries(kept)) writeFileSync(join(home, entry), content);
 };
 
+const { RECORD } = process.env;
+const recorded = [];
 let differences = 0;
 let failures = 0;
 const messages = new Map();
@@ -717,7 +703,7 @@ const compare = (label, [next, before]) => {
 		const kind = problem.replace(/\d+/g, '#').slice(0, 70);
 		messages.set(kind, (messages.get(kind) ?? 0) + 1);
 	}
-	if (isDeepStrictEqual(next, before) && JSON.stringify(next) === JSON.stringify(before)) return;
+	if (isSame(next, before)) return;
 	if (++differences > 12) return;
 	const [a, b] = [next, before].map((side) => JSON.stringify(side) ?? 'undefined');
 	let at = 0;
@@ -738,9 +724,13 @@ const plans = [
 	...Object.entries(other).map((entry) => ['other', ...entry]),
 ];
 const tables = { soul: 'souls', trait: 'soul_traits', shard: 'soul_shards', trace: 'soul_traces' };
-for (let call = 0; call < Number(calls); call++) {
-	const [group, called, make] = call < 3 ? ['write', 'createSoul', write.createSoul] : pick(plans);
-	const args = make();
+for (let count = 0; count < Number(calls); count++) {
+	const [group, called, make] = count < 3 ? ['write', 'createSoul', write.createSoul] : pick(plans);
+	let args = make();
+	if (RECORD) {
+		while (args.length > 0 && args.at(-1) === undefined) args.pop();
+		args = JSON.parse(JSON.stringify(args));
+	}
 	clock += below(day / 4);
 	const kept = files();
 	const results = sides.map((side) => {
@@ -749,9 +739,10 @@ for (let call = 0; call < Number(calls); call++) {
 		return { ...result, files: files() };
 	});
 	compare(`${called}(${JSON.stringify(args)})`, results);
-	if (group !== 'read' && call % 20 === 0)
+	recorded.push([clock, group, called, args, results[1]]);
+	if (group !== 'read' && count % 20 === 0)
 		compare(
-			`database after ${call + 1} calls, last ${called}(${JSON.stringify(args)})`,
+			`database after ${count + 1} calls, last ${called}(${JSON.stringify(args)})`,
 			sides.map((side) => ({ value: rows(side.db) })),
 		);
 	for (const [kind, table] of Object.entries(tables))
@@ -775,6 +766,13 @@ if (!process.env.PARTIAL)
 	compare(
 		'exports',
 		sides.map(({ api }) => ({ value: shape({ ...api }) })),
+	);
+if (RECORD)
+	writeFileSync(
+		record,
+		`[\n${[...recorded, ['database', rows(sides[1].db)]]
+			.map((entry) => JSON.stringify(entry).replaceAll(realpathSync(home), '<home>'))
+			.join(',\n')}\n]\n`,
 	);
 rmSync(home, { recursive: true });
 if (process.env.EXPLAIN)

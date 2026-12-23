@@ -8,7 +8,12 @@
 #include <caml/mlvalues.h>
 #include <caml/signals.h>
 
-#include "sqlite3.h"
+/* All of SQLite is private to this file, so that a program may link another one as well. */
+#define SQLITE_API static
+#pragma GCC diagnostic push
+#pragma GCC diagnostic ignored "-Wall"
+#include "sqlite3.c"
+#pragma GCC diagnostic pop
 
 #define DB(v) ((sqlite3 *)((v) & ~(value)1))
 #define STMT(v) ((sqlite3_stmt *)((v) & ~(value)1))
@@ -55,10 +60,15 @@ value souls_db_exec(value db, value sql) {
 }
 
 value souls_db_prepare(value db, value sql) {
+  /* The first statement reads the schema, for which it may have to wait like a first step. */
   sqlite3_stmt *stmt = NULL;
-  if (sqlite3_prepare_v3(DB(db), String_val(sql), (int)caml_string_length(sql) + 1,
-                         SQLITE_PREPARE_PERSISTENT, &stmt, NULL) != SQLITE_OK)
-    fail(DB(db));
+  char *text = caml_stat_strdup(String_val(sql));
+  int rc;
+  caml_enter_blocking_section();
+  rc = sqlite3_prepare_v3(DB(db), text, -1, SQLITE_PREPARE_PERSISTENT, &stmt, NULL);
+  caml_leave_blocking_section();
+  caml_stat_free(text);
+  if (rc != SQLITE_OK) fail(DB(db));
   return HANDLE(stmt);
 }
 
@@ -116,8 +126,19 @@ value souls_db_bind(value stmt, value params) {
   return Val_unit;
 }
 
+/* The first step may wait for a lock that another domain or thread can only release while the
+   runtime is free. */
+static int step(sqlite3_stmt *stmt) {
+  int rc;
+  if (sqlite3_stmt_busy(stmt)) return sqlite3_step(stmt);
+  caml_enter_blocking_section();
+  rc = sqlite3_step(stmt);
+  caml_leave_blocking_section();
+  return rc;
+}
+
 value souls_db_step(value stmt) {
-  int rc = sqlite3_step(STMT(stmt));
+  int rc = step(STMT(stmt));
   if (rc == SQLITE_ROW) return Val_true;
   if (rc == SQLITE_DONE) return Val_false;
   fail(sqlite3_db_handle(STMT(stmt)));

@@ -23,7 +23,8 @@
 
 (** {1 Databases} *)
 
-(** A connection. It may move between domains, but serves one of them at a time. *)
+(** A connection. It may move between domains and threads, but serves one of them at a time. Every
+    domain or thread that works at the same time needs its own. *)
 type t
 
 type db := t
