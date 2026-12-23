@@ -390,7 +390,8 @@ export const schemaObjects: string[] = toArray(schema.objects);
 export const withTransaction = <T>(connection: SoulsDb, run: () => T): T =>
 	db.transaction(connection, run);
 export const openEther = (path: string): SoulsDb => ether.open_(path);
-export const openSoulsDb = async (path: string): Promise<SoulsDb> => opening.open_(path).db;
+export const openSoulsDb = async (path: string): Promise<SoulsDb> =>
+	opening.open_(undefined, path).db;
 export const resolveSoulsDbPath = (flag?: string): string => opening.resolve(flag);
 
 // Tools, arguments and documents

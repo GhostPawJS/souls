@@ -1,8 +1,14 @@
 name: CI
 
+# One Linux job, as runner minutes are scarce. `npm run check` is the same gate locally; the binaries
+# of all platforms are only built for releases or by hand (release-binaries.yml).
 on:
   push:
+    branches: [main]
+    paths-ignore: ["README.md", "CHANGELOG.md", "LICENSE"]
   pull_request:
+    paths-ignore: ["README.md", "CHANGELOG.md", "LICENSE"]
+  workflow_dispatch:
 
 concurrency:
   group: ci-${{ github.ref }}
@@ -13,12 +19,8 @@ permissions:
 
 jobs:
   check:
-    name: npm run check (Node ${{ matrix.node-version }})
+    name: npm run check
     runs-on: ubuntu-latest
-    strategy:
-      fail-fast: false
-      matrix:
-        node-version: [24, 26]
     steps:
       - uses: actions/checkout@v7
         with:
@@ -26,20 +28,31 @@ jobs:
 
       - uses: actions/setup-node@v7
         with:
-          node-version: ${{ matrix.node-version }}
+          node-version: 24
           cache: npm
           cache-dependency-path: package-lock.json
 
+      - uses: ./.github/actions/ocaml
+        with:
+          hunt: "true"
+
+      # For the network driver of the OCaml library; nothing else needs it.
+      - run: sudo apt-get install --yes libcurl4-openssl-dev
+
       - run: npm ci
 
-      - name: Quality gate (types, lint, tests, build, surfaces, size, API, consumer, startup, ratchet)
+      - name: Quality gate (types, lint, tests on the npm build, the native binary and the OCaml library, build, surfaces, size, API, consumer, startup)
         run: npm run check
-        env:
-          RATCHET_BASE: ${{ github.event_name == 'push' && github.event.before != '0000000000000000000000000000000000000000' && github.event.before || '' }}
 
       - name: Zero runtime dependencies
         run: npm run check:deps
 
       - name: MCP Bundle builds and validates
-        if: matrix.node-version == 24
         run: npm run mcpb
+
+      - uses: actions/setup-node@v7
+        with:
+          node-version: 26
+
+      - name: The npm build on the next Node.js
+        run: npm test

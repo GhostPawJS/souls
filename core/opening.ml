@@ -63,7 +63,7 @@ let prepare db =
     Db.transaction db (fun () -> Schema.install db));
   report "init" since
 
-let open_ path =
+let open_ ?(is_quiet = false) path =
   let since = Clock.now () in
   let path = if Text.starts_with path "file:" then Host.path_of_url path else path in
   let timeout = patience () in
@@ -71,7 +71,7 @@ let open_ path =
   let opened = { db = Db.open_ path; since } in
   let { db; _ } = opened in
   match
-    Db.be_patient db ~timeout;
+    Db.be_patient db { timeout; is_quiet };
     Db.patiently db (fun () -> Db.exec db "SELECT 1 FROM sqlite_master LIMIT 1");
     report "open" since;
     prepare db

@@ -1,5 +1,10 @@
 (** Waiting for other processes, for as long as whoever opened the connection asked for. *)
 
+type t = {
+  timeout : float;  (** milliseconds *)
+  is_quiet : bool;  (** says nothing on standard error, which belongs to someone else in a library *)
+}
+
 let set exec milliseconds = exec ("PRAGMA busy_timeout=" ^ Num.to_string (Num.min milliseconds 2147483647.))
 
 (* SQLite asks less and less often, up to ten times a second. Among steady writers, that can miss
@@ -7,7 +12,7 @@ let set exec milliseconds = exec ("PRAGMA busy_timeout=" ^ Num.to_string (Num.mi
 let glance = 15.
 
 (** Does [act], again and again while another connection is in the way. *)
-let run exec ~timeout act =
+let run exec { timeout; is_quiet } act =
   let deadline = Clock.now () +. timeout in
   let rec attempt ~announced =
     match act () with
@@ -16,7 +21,8 @@ let run exec ~timeout act =
         result
     | exception error when Fault.is_busy error && Clock.now () < deadline ->
         if not announced then (
-          Host.err ("Waiting for SQLite lock (timeout " ^ Num.to_string timeout ^ "ms).\n");
+          if not is_quiet then
+            Host.err ("Waiting for SQLite lock (timeout " ^ Num.to_string timeout ^ "ms).\n");
           set exec (Num.min glance timeout));
         Clock.pause ();
         attempt ~announced:true

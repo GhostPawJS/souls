@@ -2,7 +2,7 @@
 
 (library
  (name souls_library_test)
- (libraries ghostpaw-souls hunt unix)
+ (libraries ghostpaw-souls ghostpaw-souls.http hunt unix)
  (inline_tests)
  (preprocess
   (pps hunt.ppx)))

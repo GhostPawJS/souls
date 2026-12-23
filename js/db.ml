@@ -112,18 +112,17 @@ type patients
 
 let patients : patients = [%mel.raw "new WeakMap()"]
 
-external patience_of : patients -> t -> float option = "get"
+external patience_of : patients -> t -> Patience.t option = "get"
 [@@mel.send] [@@mel.return undefined_to_opt]
 
-external set_patience : patients -> t -> float -> unit = "set" [@@mel.send]
+external set_patience : patients -> t -> Patience.t -> unit = "set" [@@mel.send]
 
-(** Has writes wait for other processes, up to [timeout] milliseconds; for connections that souls
-    opened itself. *)
-let be_patient db ~timeout = set_patience patients db timeout
+(** Has writes wait for other processes; for connections that souls opened itself. *)
+let be_patient db patience = set_patience patients db patience
 
 let patiently db act =
   match patience_of patients db with
-  | Some timeout when is_idle db -> Patience.run (exec db) ~timeout act
+  | Some patience when is_idle db -> Patience.run (exec db) patience act
   | _ -> act ()
 
 (* {1 Writing} *)

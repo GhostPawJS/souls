@@ -28,7 +28,7 @@ type t = {
   handle : handle;
   statements : (string, cached) Hashtbl.t;
   mutable depth : int;
-  mutable patience : float option;  (** milliseconds to wait for other processes *)
+  mutable patience : Patience.t option;
   mutable running : int;  (** statements being stepped through right now *)
   mutable is_open : bool;
 }
@@ -147,13 +147,12 @@ let iter db sql params visit =
 
 (* {1 Patience} *)
 
-(** Has writes wait for other processes, up to [timeout] milliseconds; for connections that souls
-    opened itself. *)
-let be_patient db ~timeout = db.patience <- Some timeout
+(** Has writes wait for other processes; for connections that souls opened itself. *)
+let be_patient db patience = db.patience <- Some patience
 
 let patiently db act =
   match db.patience with
-  | Some timeout when sqlite_idle db.handle -> Patience.run (exec db) ~timeout act
+  | Some patience when sqlite_idle db.handle -> Patience.run (exec db) patience act
   | _ -> act ()
 
 (* {1 Writing} *)
