@@ -6,6 +6,11 @@ let field name decode input =
   let value = get input name in
   if Json.is_nullish value then None else Some (decode value)
 
+(** A field that [null] does not leave out, but gives a wrong value. *)
+let strict_field name decode input =
+  let value = get input name in
+  if Json.is_undefined value then None else Some (decode value)
+
 let text name input = field name Json.to_text input
 let number name input = field name Json.to_number input
 let int name input = field name Json.to_int input
@@ -106,8 +111,11 @@ let shards input : Shard.options =
     offset = the_number "offset" input ~default:Shard.any.offset;
   }
 
+(* What is neither number nor text becomes a time that everyone refuses. *)
 let moment value =
-  if Json.is_number value then Moment.At (Json.to_number value) else Said (Json.to_text value)
+  if Json.is_number value then Moment.At (Json.to_number value)
+  else if Json.is_text value then Said (Json.to_text value)
+  else At Float.nan
 
 let shard input : Drop.input =
   {
@@ -116,7 +124,7 @@ let shard input : Drop.input =
     soul_ids = ints "soulIds" input;
     tags = texts "tags" input;
     is_sealed = is_set "sealed" input;
-    occurred_at = field "occurredAt" moment input;
+    occurred_at = strict_field "occurredAt" moment input;
     tz = text "tz" input;
     idempotency_key = text "idempotencyKey" input;
     ref_ = text "ref" input;
@@ -157,13 +165,16 @@ let target input : Publication.target =
   {
     into = text "into" input;
     marker = Option.value (text "marker" input) ~default:"souls";
-    budget = number "budget" input;
+    budget =
+      strict_field "budget"
+        (fun value -> if Json.is_number value then Json.to_number value else Float.nan)
+        input;
     expected_hash = text "expectHash" input;
   }
 
 (* {1 Traces} *)
 
-let context input : Moment.context = { now = field "now" moment input; tz = text "tz" input }
+let context input : Moment.context = { now = strict_field "now" moment input; tz = text "tz" input }
 
 let role value =
   let is_code code = Json.is_number value && Json.to_number value = float_of_int code in

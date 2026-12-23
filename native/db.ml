@@ -24,8 +24,6 @@ external is_null : row -> col -> bool = "souls_col_null" [@@noalloc]
 
 type cached = { statement : statement; mutable busy : bool }
 
-type kept = Kept : 'a Type.Id.t * 'a -> kept
-
 type t = {
   handle : handle;
   statements : (string, cached) Hashtbl.t;
@@ -33,14 +31,13 @@ type t = {
   mutable patience : float option;  (** milliseconds to wait for other processes *)
   mutable running : int;  (** statements being stepped through right now *)
   mutable is_open : bool;
-  mutable kept : kept list;  (** see {!Slot} *)
 }
 
 (* {1 Connections} *)
 
 (** Opens a file for writing, or for reading if that is all it allows, and creates it if need be. *)
 let open_ path =
-  { handle = sqlite_open path; statements = Hashtbl.create 32; depth = 0; patience = None; running = 0; is_open = true; kept = [] }
+  { handle = sqlite_open path; statements = Hashtbl.create 32; depth = 0; patience = None; running = 0; is_open = true }
 
 let demand_open db = if not db.is_open then Fault.other "database is not open"
 
@@ -48,7 +45,6 @@ let close db =
   demand_open db;
   if db.running > 0 then Fault.other "database is in use";
   db.is_open <- false;
-  db.kept <- [];
   Hashtbl.iter (fun _ cached -> finalize cached.statement) db.statements;
   Hashtbl.reset db.statements;
   sqlite_close db.handle
