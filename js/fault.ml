@@ -120,7 +120,10 @@ let code = function
 (* The low byte is the primary code: 1 a refused statement, 5 busy, 6 locked, 19 a constraint. *)
 let storage_of : Js.Exn.t -> int = [%mel.raw "error => error?.errcode & 255"]
 let storage = function Js.Exn.Error error -> storage_of error | _ -> 0
-let is_foreign _ = false
+
+(** Always, as nothing can interrupt JavaScript. *)
+let is_own _ = true
+
 let is_busy error = match storage error with 5 | 6 -> true | _ -> false
 
 let message_of : Js.Exn.t -> string =

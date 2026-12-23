@@ -136,7 +136,7 @@ let record_all db input =
         | Error fields ->
             fail
               ("Provide " ^ Text.concat ", " fields ^ ". Example input: " ^ write_example "record")
-        | exception error -> fail (Fault.message error))
+        | exception error when Fault.is_own error -> fail (Fault.message error))
   in
   let traces = Db.transaction db (fun () -> List.mapi one (Json.items items)) in
   Tool.success ("Recorded " ^ Num.show (List.length traces) ^ " traces.") (Codec.traces traces)

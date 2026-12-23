@@ -132,12 +132,7 @@ jobs:
         run: |
           npm ci --ignore-scripts
           npm run test:cli
-          docker run --rm -v "$PWD/$SOULS_CLI:/souls:ro" -e TZ=Europe/Berlin alpine:3 /souls --version 2>&1 | tee alpine.txt
-          grep -q "(binary, ${{ matrix.target }})" alpine.txt
-          grep -q "package tzdata" alpine.txt
-          docker run --rm -v "$PWD/$SOULS_CLI:/souls:ro" -e TZ=EST5EDT,M3.2.0/2,M11.1.0/2 alpine:3 /souls --version 2>&1 | tee rule.txt
-          grep -q "(binary, ${{ matrix.target }})" rule.txt
-          ! grep -q "tzdata" rule.txt
+          sh scripts/release/alpine.sh "$SOULS_CLI" "${{ matrix.target }}"
 
       - name: Build the single executable (Windows)
         if: runner.os == 'Windows'

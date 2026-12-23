@@ -730,6 +730,8 @@ for (let count = 0; count < edges.length + Number(calls); count++) {
 	let args = Array.isArray(make) ? make : make();
 	if (RECORD) {
 		while (args.length > 0 && args.at(-1) === undefined) args.pop();
+		// A hole would be read back as null, which 0.6.3 takes for a marker of that name.
+		if (called === 'diffSoul' && args[3] !== undefined) args[2] ??= 'souls';
 		args = JSON.parse(JSON.stringify(args));
 	}
 	clock += below(day / 4);

@@ -461,3 +461,68 @@ let%test_unit "a signal handler may raise at any time [budget 5s: hundreds of ti
       done);
   check "often enough" (!interrupted > 100);
   Souls.close db
+
+let%test_unit "nothing mistakes a caller's timeout for an answer [budget 20s: thousands of timeouts]" =
+  let db = Souls.open_ ":memory:" in
+  let soul = reviewer db in
+  for n = 1 to 60 do
+    ignore (drop db soul.id (Printf.sprintf "Tea number %d is hot" n));
+    ignore (Souls.Trace.record_all db [ Souls.Trace.plain (Printf.sprintf "Water the tea %d" n) [ (soul.id, Owner) ] ])
+  done;
+  let tool name input =
+    let input = Souls.json_of_string input in
+    (name, fun () -> ignore (Souls.Tool.call db name input))
+  in
+  let bad = String.concat "," (List.init 30 (fun n -> Printf.sprintf {|{"text":"Cup %d"}|} n)) in
+  let json = "[" ^ String.concat "," (List.init 200 string_of_int) ^ "]" in
+  let calls =
+    [
+      ("search", fun () -> ignore (Souls.Shard.search db "hot tea"));
+      ("render", fun () -> ignore (Souls.Publication.render db soul.id));
+      ("json", fun () -> ignore (Souls.json_of_string json));
+      tool "review_traces" {|{"view":"search","query":"tea"}|};
+      tool "search_souls" {|{"query":"tea"}|};
+      tool "review_souls" {|{"view":"maintenance"}|};
+      tool "trace_soul" ({|{"action":"record_batch","dryRun":true,"items":[|} ^ bad ^ "]}");
+    ]
+  in
+  let is_armed = ref false and raised = ref false in
+  let timer after = ignore (Unix.setitimer ITIMER_REAL { it_interval = 0.; it_value = after }) in
+  let before =
+    Sys.signal Sys.sigalrm
+      (Signal_handle
+         (fun _ ->
+           if !is_armed then (
+             is_armed := false;
+             raised := true;
+             raise Timeout)))
+  in
+  let swallowed (name, call) =
+    let started = Unix.gettimeofday () in
+    for _ = 1 to 5 do call () done;
+    let once = (Unix.gettimeofday () -. started) /. 5. in
+    (* Long enough for the timer to hit. *)
+    let times = max 1 (int_of_float (0.001 /. once)) in
+    let usual = once *. float_of_int times in
+    let missing = ref 0 and interrupted = ref 0 in
+    for _ = 1 to 400 do
+      raised := false;
+      (try
+         is_armed := true;
+         timer (0.00001 +. Random.float usual);
+         for _ = 1 to times do if not !raised then call () done;
+         is_armed := false;
+         if !raised then incr missing
+       with Timeout -> incr interrupted);
+      timer 0.
+    done;
+    check (name ^ " is interrupted often enough") (!interrupted + !missing > 20);
+    if !missing > 0 then Some (Printf.sprintf "%s: %d of %d" name !missing (!missing + !interrupted)) else None
+  in
+  let found =
+    Fun.protect
+      ~finally:(fun () -> timer 0.; Sys.set_signal Sys.sigalrm before)
+      (fun () -> List.filter_map swallowed calls)
+  in
+  Souls.close db;
+  check (String.concat ", " found) (found = [])

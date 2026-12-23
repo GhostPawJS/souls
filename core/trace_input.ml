@@ -110,12 +110,12 @@ let items raw defaults =
   let item index line =
     if Text.is_blank line then None
     else
-      match Json.parse line with
-      | json when Json.is_object json ->
+      match Args.parse_json line with
+      | Some json when Json.is_object json ->
           let assign = List.fold_left (fun fields (name, value) -> Json.assign fields name value) in
           let fields = assign defaults (Json.fields json) in
           Some (index + 1, Json.record (assign fields (("action", Json.text "record") :: import)))
-      | _ | (exception _) ->
+      | _ ->
           Args.usage ("Line " ^ Num.show (index + 1) ^ ": invalid JSON object")
   in
   List.filter_map Fun.id (List.mapi item (Text.lines raw))

@@ -1,7 +1,13 @@
 (** Transactions for both kinds of [Db]. *)
 
-(** Tries again when a signal handler interrupts it. *)
-let rec insist tries run = try run () with _ when tries > 0 -> insist (tries - 1) run
+(** Tries again when a signal handler interrupts it. What to raise in the end: the [error] that made
+    it necessary, or else what the handler raised, as nobody may answer that in the caller's place. *)
+let rec insist tries run error =
+  match run () with
+  | () -> error
+  | exception next ->
+      let error = if Fault.is_own next then error else next in
+      if tries > 0 then insist (tries - 1) run error else error
 
 (** All that [body] does or, after an exception, nothing. Nested ones are savepoints; [patiently]
     waits for the first lock. Natively, a signal handler may raise an exception between any two
@@ -30,5 +36,5 @@ let transaction ~exec ~is_idle ~patiently ~depth ~set_depth body =
   | exception error ->
       set_depth depth;
       (* If it never began, there may be a transaction of the caller's. *)
-      if !has_begun || was_idle || depth > 0 then (try insist 100 undo with _ -> ());
-      Fault.rethrow error
+      Fault.rethrow
+        (if !has_begun || was_idle || depth > 0 then insist 100 undo error else error)

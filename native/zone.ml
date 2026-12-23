@@ -24,7 +24,7 @@ let of_path path =
 let find_host () =
   match Sys.getenv_opt "TZ" with
   | None ->
-      let path = match real_path "/etc/localtime" with path -> path | exception _ -> "" in
+      let path = match real_path "/etc/localtime" with path -> path | exception error when Fault.is_own error -> "" in
       Option.bind (of_path path) named
   | Some name ->
       let name =

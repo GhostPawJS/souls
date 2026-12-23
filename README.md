@@ -282,8 +282,7 @@ Binaries are unsigned; macOS binaries carry an ad-hoc signature. For a browser
 download on macOS, remove quarantine with
 `xattr -d com.apple.quarantine /path/to/ghostpaw-souls`.
 Linux binaries after 0.6.3 are fully static and run on any distribution, Alpine
-included; up to 0.6.3 they need glibc 2.28+. For a `TZ` other than UTC they need
-the zone files of the system (`apk add tzdata`, `apt-get install tzdata`). macOS
+included; up to 0.6.3 they need glibc 2.28+. All time zones are built in. macOS
 binaries link only the system library and need macOS 13 or later.
 See the [binary build workflow](.github/workflows/release-binaries.yml).
 

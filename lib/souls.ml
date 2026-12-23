@@ -38,7 +38,7 @@ let transaction = Db.transaction
 let json_to_string = Json.print
 
 let json_of_string text =
-  match Json.parse text with json -> json | exception _ -> raise (Refused "Invalid JSON")
+  match Json.parse text with json -> json | exception error when Fault.is_own error -> raise (Refused "Invalid JSON")
 
 (* {1 Identities} *)
 

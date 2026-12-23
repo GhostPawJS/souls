@@ -150,7 +150,7 @@ let late_columns =
 (** Whether {!install} has nothing to do; finding out is far quicker than letting it try. *)
 let is_current db =
   Db.one db count_objects [] (fun row -> Db.int row c_one) = Some (List.length objects)
-  && match Db.check db late_columns with () -> true | exception error when not (Fault.is_foreign error) -> false
+  && match Db.check db late_columns with () -> true | exception error when Fault.is_own error -> false
 
 (* {1 Traces} *)
 
@@ -175,7 +175,7 @@ let trace_search db =
         Db.exec db update;
         Db.exec db "INSERT INTO soul_traces_fts(soul_traces_fts) VALUES('rebuild')"
     (* Without the module, searches look for substrings. *)
-    | exception error when not (Fault.is_foreign error) -> ()
+    | exception error when Fault.is_own error -> ()
 
 (** States are 0 open, 1 done and 2 dropped; roles 0 owner, 1 counterpart and 2 subject. Traces are
     never deleted, and their revisions only ever added. *)

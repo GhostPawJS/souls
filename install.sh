@@ -21,6 +21,9 @@ DIR="${GHOSTPAW_INSTALL_DIR:-$HOME/.local/bin}"
 
 while [ $# -gt 0 ]; do
 	case "$1" in
+	--version | --dir) [ $# -ge 2 ] || { echo "install.sh: $1 requires a value" >&2; exit 2; } ;;
+	esac
+	case "$1" in
 	--version) VERSION="${2#v}"; shift 2 ;;
 	--target) [ $# -ge 2 ] || { echo "install.sh: --target requires linux-x64, linux-arm64, darwin-arm64, darwin-x64" >&2; exit 2; }; TARGET="$2"; TARGET_SET=1; shift 2 ;;
 	--dir) DIR="$2"; shift 2 ;;

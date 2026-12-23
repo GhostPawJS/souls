@@ -155,7 +155,7 @@ let of_prompt prompt =
 
 let of_json text =
   match Json.parse text with
-  | exception _ -> wrong "Failed to parse JSON response."
+  | exception error when Fault.is_own error -> wrong "Failed to parse JSON response."
   | data ->
       let prompts = Json.get data "prompts" in
       if not (Json.is_array prompts) then wrong "JSON missing \"prompts\" array.";

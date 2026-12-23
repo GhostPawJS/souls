@@ -153,6 +153,8 @@ export const edges = [
 
 	// Traces: what does not fit together.
 	trace({ settle: { as: 'open', reason: 'no' } }),
+	trace({ reason: 'top', settle: { as: 'done' } }),
+	trace({ reason: 'top', settle: { as: 'done', reason: 'own' } }),
 	trace({ settle: { as: 'done', at: now + 400 * day } }),
 	trace({ mergedFrom: [1, 1] }),
 	trace({ supersedes: 1, mergedFrom: [1] }),

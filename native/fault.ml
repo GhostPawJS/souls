@@ -30,13 +30,11 @@ let code = function Souls (code, _) -> Some code | _ -> None
 let storage = function Storage (code, _) -> code land 255 | _ -> 0
 let is_busy error = match storage error with 5 | 6 -> true | _ -> false
 
-(** Whether a signal handler of the program raised it, such as a timeout, which nobody here may
-    keep to themselves. *)
-let is_foreign = function
-  | Souls _ | Other _ | Storage _ | Sys_error _ | Failure _ | Invalid_argument _ | Not_found
-  | Stack_overflow | Out_of_memory ->
-      false
-  | _ -> true
+(** Whether the engine or OCaml raised it. Anything else comes from a signal handler of the program
+    around the library, a timeout for instance, and is not the engine's to answer. *)
+let is_own error =
+  let name = Printexc.exn_slot_name error in
+  (not (String.contains name '.')) || String.starts_with ~prefix:"Souls_engine" name
 
 let class_name = function
   | Conflict -> "SoulsConflictError"

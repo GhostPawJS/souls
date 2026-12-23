@@ -187,11 +187,13 @@ let role value =
 (* What is neither is refused when it is about to be settled. *)
 let outcome = function "done" -> Trace.Done | "dropped" -> Dropped | _ -> Open
 
-let settlement ?at input : Trace_change.settlement =
+(** What [input] leaves out is taken from the object [around] it. *)
+let settlement ?around input : Trace_change.settlement =
+  let either read = match read input with None -> Option.bind around read | given -> given in
   {
     state = outcome (the_text "as" input);
-    reason = the_text "reason" input;
-    at = (match strict_field "at" moment input with None -> at | given -> given);
+    reason = Option.value (either (text "reason")) ~default:"";
+    at = either (strict_field "at" moment);
   }
 
 let trace ?(soul = "soulId") input : Trace_change.input =
@@ -207,7 +209,7 @@ let trace ?(soul = "soulId") input : Trace_change.input =
     supersedes = int "supersedes" input;
     merged_from = ints "mergedFrom" input;
     reason = text "reason" input;
-    settlement = field "settle" (settlement ?at:(strict_field "at" moment input)) input;
+    settlement = field "settle" (settlement ~around:input) input;
     is_import = is_set "import" input;
   }
 

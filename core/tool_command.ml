@@ -104,7 +104,8 @@ let rec coerce (schema : Json_schema.t) word =
       let attempt branch =
         match coerce branch word with
         | value when List.is_empty (Json_schema.validate branch value) -> Some value
-        | _ | (exception _) -> None
+        | _ -> None
+        | exception error when Fault.is_own error -> None
       in
       Option.value (List.find_map attempt schema.one_of) ~default:(Json.text word)
 

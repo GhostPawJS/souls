@@ -248,7 +248,7 @@ let search db query options =
     if Text.words query <> [] && Schema.has db "soul_traces_fts" then
       match run ~by_words:true with
       | found -> found
-      | exception error when not (Fault.is_foreign error) -> run ~by_words:false
+      | exception error when Fault.is_own error -> run ~by_words:false
     else run ~by_words:false
 
 (** What a prompt says about the open traces of a soul. *)

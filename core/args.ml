@@ -84,7 +84,7 @@ let read_value raw name =
         | Missing | Unreadable ->
             usage ("Cannot read value file for " ^ name ^ ": " ^ path ^ " (use @@ for a literal leading @)"))
 
-let parse_json value = match Json.parse value with json -> Some json | exception _ -> None
+let parse_json value = match Json.parse value with json -> Some json | exception error when Fault.is_own error -> None
 
 let parse_lines value =
   match parse_json value with
