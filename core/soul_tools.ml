@@ -317,7 +317,7 @@ let run_refine db input =
           ~summary:"shardId and traitId are required for cite_shard."
       else
         let id = Input.the_id "shardId" input and trait_id = Input.the_id "traitId" input in
-        Db.transaction db (fun () -> Shard.cite db id ~trait_id ~now:(Clock.now ()));
+        Shard.cite db id ~trait_id ~now:(Clock.now ());
         Tool.success
           ("Shard " ^ Num.show id ^ " cited for trait " ^ Num.show trait_id ^ ".")
           (Json.record [ ("traitId", Json.int trait_id) ])

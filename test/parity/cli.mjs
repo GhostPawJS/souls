@@ -4,7 +4,15 @@
 // With RECORD=test/surface/recorded_cli.json, the answers of the reference are kept for the tests.
 // Usage: node test/parity/cli.mjs <candidate> <reference.js> [seed] [commands]
 import { spawnSync } from 'node:child_process';
-import { mkdirSync, mkdtempSync, rmSync, writeFileSync } from 'node:fs';
+import {
+	mkdirSync,
+	mkdtempSync,
+	readdirSync,
+	readFileSync,
+	rmSync,
+	statSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
@@ -485,6 +493,20 @@ if (commands === 'fixed') {
 } else
 	for (let n = 0; n < Number(commands); n++)
 		compare([...pick(n < 10 ? steps.slice(0, 3) : steps)(), ...output()]);
+const written = (name) =>
+	readdirSync(join(root, name), { withFileTypes: true })
+		.filter((entry) => entry.isFile() && !/\.db|-(wal|shm)$/.test(entry.name))
+		.map(({ name: file }) => {
+			const path = join(root, name, file);
+			return `${file} ${statSync(path).mode.toString(8)} ${readFileSync(path, 'hex')}`;
+		})
+		.sort();
+const [ours, theirs] = ['a', 'b'].map(written);
+for (const file of new Set([...ours, ...theirs]))
+	if (!ours.includes(file) || !theirs.includes(file)) {
+		failures++;
+		console.log(`✗ only one side has the file ${file.slice(0, 200)}`);
+	}
 for (const file of commands === 'fixed'
 	? ['.ghostpaw/souls.db', 'story.db']
 	: ['.ghostpaw/souls.db'])

@@ -102,13 +102,15 @@ let one ?inserted_at db input options =
 
 (** Drops all or none, and looks at each soul once. *)
 let many db inputs (options : Readiness.options) =
-  Db.transaction db (fun () ->
-      let results =
-        List.map
-          (fun input ->
-            let shard, is_new = find_or_store db input in
-            { shard; triggers = []; is_duplicate = not is_new })
-          inputs
-      in
-      let soul_ids = Slice.distinct (Slice.concat_map (fun input -> input.soul_ids) inputs) in
-      (results, triggers db soul_ids options ~now:(time options.now)))
+  if inputs = [] then ([], [])
+  else
+    Db.transaction db (fun () ->
+        let results =
+          List.map
+            (fun input ->
+              let shard, is_new = find_or_store db input in
+              { shard; triggers = []; is_duplicate = not is_new })
+            inputs
+        in
+        let soul_ids = Slice.distinct (Slice.concat_map (fun input -> input.soul_ids) inputs) in
+        (results, triggers db soul_ids options ~now:(time options.now)))

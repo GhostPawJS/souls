@@ -18,7 +18,11 @@ external read : int -> bytes -> int = "souls_read"
 external mode : string -> int = "souls_file_mode" [@@noalloc]
 
 (** Writes a file that must not exist yet. *)
-external create_file : string -> string -> int -> unit = "souls_create_file"
+external write_new : string -> string -> int -> unit = "souls_create_file"
+
+(** Creates a file with a text and permissions. Half an emoji becomes a replacement character, as
+    in Node.js. *)
+let create_file path text mode = write_new path (Unicode.well_formed text) mode
 
 external rename : string -> string -> unit = "souls_rename"
 external random : int -> string = "souls_random"

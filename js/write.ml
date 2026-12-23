@@ -84,9 +84,8 @@ let dropShards db inputs options =
   Codec.dropped_all (Drop.many db (List.map Input.shard (Json.items inputs)) (Input.readiness options))
 
 let citeShard db id trait_id options =
-  Db.transaction db (fun () ->
-      Shard.cite db id ~trait_id ~now:(Input.now options);
-      Codec.shard (Shard.get db id))
+  Shard.cite db id ~trait_id ~now:(Input.now options);
+  Codec.shard (Shard.get db id)
 
 let revealShards db ids options =
   Codec.shards (Shard.reveal db (List.map Json.to_int (Json.items ids)) ~now:(Input.now options))

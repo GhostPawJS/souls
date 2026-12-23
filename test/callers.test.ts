@@ -3,7 +3,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { initSoulsTables, read, SoulsValidationError, write } from '@ghostpaw/souls';
+import { initSoulsTables, read, SoulsValidationError, tools, write } from '@ghostpaw/souls';
 
 const NOW = 1_790_000_000_000;
 
@@ -15,6 +15,19 @@ function memory() {
 	write.recordTrace(db, { text: 'Brew tea', souls: [{ soulId: id, role: 'owner' }], dueAt: NOW });
 	return db;
 }
+
+test('single writes and empty batches join a transaction of the caller', () => {
+	const db = memory();
+	write.addTrait(db, 1, { principle: 'Brew slowly', provenance: 'Tea' });
+	db.exec('BEGIN');
+	assert.deepEqual(write.citeShard(db, 1, 1).traitIds, [1]);
+	assert.deepEqual(write.dropShards(db, []), { shards: [], crystallizationTriggers: [] });
+	const cite = { action: 'cite_shard', shardId: 1, traitId: 1 } as const;
+	assert.equal(tools.refineSoulToolHandler(db, cite).ok, true);
+	db.exec('ROLLBACK');
+	assert.deepEqual(read.listShards(db)[0]?.traitIds, []);
+	db.close();
+});
 
 test('garbage collection between calls changes no answer and lets forgotten connections go', async () => {
 	setFlagsFromString('--expose-gc');

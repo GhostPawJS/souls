@@ -51,6 +51,13 @@ static size_t read_header(char *line, size_t one, size_t length, void *state) {
   answer *into = state;
   (void)one;
   into->heard = now();
+  /* Every answer starts anew, as after 103; what follows the body changes nothing. */
+  if (length > 5 && memcmp(line, "HTTP/", 5) == 0) {
+    into->is_complete = 0;
+    free(into->etag);
+    into->etag = NULL;
+  }
+  if (into->is_complete) return length;
   into->is_complete = length > 0 && (line[0] == '\r' || line[0] == '\n');
   if (into->etag == NULL && length > 5 && strncasecmp(line, "etag:", 5) == 0) {
     const char *start = line + 5, *end = line + length;

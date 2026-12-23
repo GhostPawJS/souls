@@ -2,7 +2,7 @@
 	"size": {
 		"full": {
 			"minBytes": 244032,
-			"gzipBytes": 78144
+			"gzipBytes": 78080
 		},
 		"tools": {
 			"minBytes": 237952,

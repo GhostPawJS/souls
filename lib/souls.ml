@@ -25,7 +25,7 @@ let given now = match now with Some now -> now | None -> Clock.now ()
 (* {1 Databases} *)
 
 let open_ path = (Opening.open_ ~is_quiet:true path).db
-let close = Db.close
+let close db = if Db.is_open db then Db.close db
 
 let with_open path run =
   let db = open_ path in
@@ -134,8 +134,8 @@ module Trace = struct
   let revise db ?now ?tz id changes = Trace_change.revise db id changes { now; tz }
   let settle db ?now ?tz id settlement = Trace_change.settle db id settlement { now; tz }
 
-  let roll db ?now ?tz ?text id settlement next =
-    Trace_change.roll ?text db id settlement next { now; tz }
+  let roll db ?now ?tz ?text ?due_at id settlement =
+    Trace_change.roll ?text db id settlement { (plain "" []) with due_at } { now; tz }
 
   let link db ?now ?reason id ~soul_id role =
     Trace_change.link ?reason db id soul_id role { now; tz = None }

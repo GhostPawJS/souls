@@ -182,8 +182,8 @@ let%test_unit "traces are recorded, changed, settled and reported" =
       check "tagged" (List.mem "big" (tag db ~now first.id [ "big" ]).tags);
       check "untagged" (not (List.mem "big" (untag db ~now ~reason:"No" first.id [ "big" ]).tags));
       ignore (cite db ~now first.id ~shard_id:(drop db soul.id "Said so"));
-      let next = roll db ~now first.id { state = Done; reason = "Sent"; at = None } (owned "Send the next") in
-      check "rolled" (next.supersedes = Some first.id);
+      let next = roll db ~now ~text:"Send the next" ~due_at:(at 2e12) first.id { state = Done; reason = "Sent"; at = None } in
+      check "rolled" (next.supersedes = Some first.id && next.text = "Send the next" && next.due_at = Some 2e12);
       check "settled"
         (match find db first.id with Some it -> it.state = Done && it.settle_reason = Some "Sent" | None -> false);
       check "chain" (List.length (chain db next.id).traces = 2);
@@ -307,6 +307,23 @@ let%test_unit "a catalogue is fetched, searched and left alone when nothing chan
   check "asks for changes only" (String.lowercase_ascii (List.nth requests 3) |> fun it ->
     String.split_on_char '\n' it |> List.exists (fun line -> String.trim line = "if-none-match: \"v1\""));
   check "follows" (String.starts_with ~prefix:"GET /moved " (List.nth requests 1))
+
+let%test_unit "an answer may be announced early and end with trailers" =
+  let answer =
+    "HTTP/1.1 103 Early Hints\r\nETag: \"early\"\r\n\r\nHTTP/1.1 200 OK\r\nETag: \"real\"\r\nTransfer-Encoding: chunked\r\nTrailer: X-T\r\n\r\n"
+    ^ "14\r\nact,prompt\nTea,Brew\n\r\n0\r\nX-T: 1\r\nETag: \"late\"\r\n\r\n"
+  in
+  ignore
+    (with_server [ Some answer ] (fun url ->
+         with_catalogue url (fun db ->
+             check "one entry" ((refresh db).entries_written = 1);
+             check "its own tag" ((List.hd (Souls.Ether.sources db)).etag = Some "\"real\""))))
+
+let%test_unit "a database may be closed twice, also within with_open" =
+  Souls.with_open ":memory:" (fun db ->
+      Souls.close db;
+      Souls.close db;
+      fails (function Souls.Refused _ -> true | _ -> false) (fun () -> Souls.Soul.list db))
 
 let%test_unit "what goes wrong on the way is an error, and keeps the entries [budget 1s: waits for a silent server]" =
   let says expected = function

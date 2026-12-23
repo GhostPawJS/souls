@@ -147,7 +147,8 @@ let prepare db soul_id options target =
   Soul.demand db soul_id;
   let into = match target.into with Some "" -> None | into -> into in
   let content =
-    match Option.map Host.read_file into with
+    (* By its whole path: [-] is a file here, not standard input. *)
+    match Option.map (fun path -> Host.read_file (Host.absolute path)) into with
     | None | Some Missing -> None
     | Some (Content text) -> Some text
     | Some Unreadable -> unreadable (Option.get into)

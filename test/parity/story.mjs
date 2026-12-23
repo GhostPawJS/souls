@@ -189,5 +189,10 @@ export const story = [
 			{ method: 'tools/call', params: { name: 'manage_soul', arguments: { action: 'create' } } },
 		),
 	],
+	[['soul', 'create', 'Smiler', '--essence', 'E 😀😀😀😀 essence', '--description', 'd']],
+	...[40, 57, 58, 59, 60].map((budget) => [
+		['render', 'Smiler', '--into', `smile${budget}.md`, '--budget', String(budget)],
+	]),
+	[['render', '1', '--into', '-']],
 	[['soul', 'list']],
 ];

@@ -35,6 +35,7 @@ type db := t
     for other processes, or as long as [GHOSTPAW_SOULS_BUSY_TIMEOUT] says. *)
 val open_ : string -> t
 
+(** Nothing happens if it is closed already. *)
 val close : t -> unit
 
 (** Closes the database whatever happens. *)
@@ -229,8 +230,9 @@ module Trace : sig
   val revise : db -> ?now:time -> ?tz:string -> int -> changes -> t
   val settle : db -> ?now:time -> ?tz:string -> int -> settlement -> t
 
-  (** Settles a trace and records the next one in its place. *)
-  val roll : db -> ?now:time -> ?tz:string -> ?text:string -> int -> settlement -> input -> t
+  (** Settles a trace and records the next one in its place, with the same souls, tags and weight,
+      and the same text unless another is given. Without [due_at] the next one is not due. *)
+  val roll : db -> ?now:time -> ?tz:string -> ?text:string -> ?due_at:time -> int -> settlement -> t
 
   val link : db -> ?now:time -> ?reason:string -> int -> soul_id:int -> role -> t
   val unlink : db -> ?now:time -> reason:string -> int -> soul_id:int -> role -> t
