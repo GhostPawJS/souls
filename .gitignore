@@ -14,3 +14,5 @@ server.mcpb
 bench-results.json
 
 dist-sea/
+_build/
+_opam/

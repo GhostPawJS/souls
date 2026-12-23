@@ -1,0 +1,16 @@
+(lang dune 3.20)
+(using melange 1.0)
+(name ghostpaw-souls)
+(license MIT)
+(generate_opam_files true)
+(authors "Anonyfox <max@anonyfox.com>")
+(maintainers "Anonyfox <max@anonyfox.com>")
+(source (github GhostPawJS/souls))
+(package
+ (name ghostpaw-souls)
+ (synopsis "Local belief and memory engine")
+ (description "Belief capture, hybrid recall and honest revision on SQLite, as a library, a CLI and an MCP server.")
+ (depends
+  (ocaml (>= 5.4))
+  (melange :with-dev-setup)
+  (hunt :with-test)))

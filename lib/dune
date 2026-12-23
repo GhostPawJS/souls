@@ -1,0 +1,9 @@
+; The public OCaml library. What it is made of is ghostpaw-souls.engine, without any promise.
+
+(library
+ (name souls)
+ (modes native)
+ (public_name ghostpaw-souls)
+ (ocamlopt_flags
+  (:standard -O3))
+ (libraries ghostpaw-souls.engine))
