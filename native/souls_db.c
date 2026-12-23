@@ -1,4 +1,8 @@
 /* SQLite bindings. Handles are passed to OCaml as odd immediates. */
+/* SQLite needs it on glibc (mremap), before the first header. */
+#ifndef _GNU_SOURCE
+#define _GNU_SOURCE
+#endif
 #include <string.h>
 
 #include <caml/alloc.h>

@@ -287,10 +287,10 @@ the zone files of the system (`apk add tzdata`, `apt-get install tzdata`). macOS
 binaries link only the system library and need macOS 13 or later.
 See the [binary build workflow](.github/workflows/release-binaries.yml).
 
-The Linux and macOS binaries are native code with SQLite built in, about 4 MB
+The Linux and macOS binaries are native code with SQLite built in, about 5 MB
 each. The Windows binary embeds Node.js and is about 105 MB.
 
-The npm package is about 1.1 MB unpacked and needs Node 24+. Every release is
+The npm package is about 1.7 MB unpacked and needs Node 24+. Every release is
 installed and run on ubuntu-24.04, macos-15 and windows-2025 by the
 [install check](.github/workflows/install-check.yml).
 
@@ -519,7 +519,52 @@ observation:
 
 ## Performance
 
-@@PERF@@
+CPU time per call (median, warmed up) on Node 24.14.0 and an Apple M5 that was busy
+with other work. All three ran in turns, each on its own copy of a database file;
+in brackets is the time saved against release 0.6.3. With 10,000 shards of 20 souls
+and 1,000 traces:
+
+| Operation | 0.6.3 | npm package | Native library |
+|---|---:|---:|---:|
+| `read.searchShards` | 5.6 ms | 2.6 ms (54%) | 2.0 ms (64%) |
+| MCP `tools/call` search | 6.7 ms | 4.2 ms (37%) | 3.6 ms (46%) |
+| First search on a new connection | 6.6 ms | 3.2 ms (51%) | 2.8 ms (58%) |
+| `read.pendingShardCount` | 8.1 ms | 0.49 ms (94%) | 0.37 ms (95%) |
+| `read.shardCountsPerSoul` | 12 ms | 12 ms (0%) | 12 ms (0%) |
+| `read.renderSoul` | 5.3 ms | 4.9 ms (7%) | 4.9 ms (7%) |
+| `read.searchTraces`, first page | 2.8 ms | 1.3 ms (55%) | 0.94 ms (67%) |
+| `read.dueTraces` | 62 ms | 3.7 ms (94%) | 1.7 ms (97%) |
+| `read.traceStats` | 228 ms | 2.9 ms (99%) | 2.4 ms (99%) |
+| `write.recordTrace` | 0.37 ms | 0.30 ms (18%) | 0.20 ms (45%) |
+| `write.recordTraceBatch` of 200 | 78 ms | 48 ms (38%) | 37 ms (53%) |
+
+Release 0.6.3 compared all pending shards of a soul with each other, so these were
+measured with 1,000 shards; the last two only once, as they took so long:
+
+| Operation | 0.6.3 | npm package | Native library |
+|---|---:|---:|---:|
+| `write.dropShard` | 423 ms | 6.9 ms (98%) | 3.2 ms (99%) |
+| `write.addTrait` | 247 ms | 3.4 ms (99%) | 2.5 ms (99%) |
+| `read.getSoulProfile` | 141 ms | 3.1 ms (98%) | 2.3 ms (98%) |
+| `read.formatEvidence` | 35 ms | 6.7 ms (81%) | 5.5 ms (84%) |
+| `read.crystallizationReadiness` | 5.8 s | 72 ms (99%) | 49 ms (99%) |
+| `write.dropShards` of 100 | 22 s | 14 ms (99.9%) | 11 ms (99.95%) |
+
+A whole command, from process start to exit, with 1,000 shards. An empty `node` alone
+takes about 56 ms:
+
+| Command | 0.6.3 | npm package | Native binary |
+|---|---:|---:|---:|
+| `--version` | 75 ms | 74 ms (1%) | 5 ms (93%) |
+| `search` | 113 ms | 97 ms (14%) | 10 ms (91%) |
+| `soul show` | 275 ms | 127 ms (54%) | 13 ms (95%) |
+| `shard drop` | 235 ms | 130 ms (45%) | 12 ms (95%) |
+| `trace due` | 110 ms | 85 ms (23%) | 8 ms (93%) |
+| `review readiness` | 5.4 s | 250 ms (95%) | 57 ms (99%) |
+
+`node test/parity/speed.mjs <dist> <other dist>` compares two builds this way.
+Gzip sizes and cold-start medians are budgeted in `budgets.json` and enforced
+by `npm run check`.
 
 ## Development
 

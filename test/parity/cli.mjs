@@ -9,6 +9,7 @@ import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { pathToFileURL } from 'node:url';
 import { differences } from './database.mjs';
+import { story } from './story.mjs';
 
 const [candidate, reference] = process.argv.slice(2, 4).map((path) => resolve(path));
 const [seed = '1', commands = '6'] = process.argv.slice(4);
@@ -444,6 +445,7 @@ function compare(args, input, env) {
 const files = {
 	'essence.txt': 'From a file. ÄÖ\n',
 	'prompt.md': '# Prompt\n<!-- souls:begin -->\nold\n<!-- souls:end -->\nrest\n',
+	'twice.md': '<!-- souls:end -->\n<!-- souls:begin -->\n',
 	'ids.txt': 'a-1\nc-3\r\n\n',
 	'batch.jsonl':
 		'{"text":"one","souls":[{"soul":1}]}\n\n{"text":"two","souls":[{"soul":"Fox"}],"tags":["x"]}\n',
@@ -478,18 +480,20 @@ if (commands === 'fixed') {
 	// Errors about URLs have a class of their own in Node.js, which only `call` shows.
 	for (const db of ['file://host/x.db', 'file:///nope%2Fx.db', 'file://localhost/dev/null/x.db'])
 		compare(['soul', 'list'], '', { GHOSTPAW_SOULS_DB: db });
+	for (const [args, input] of story) compare(args, input, { GHOSTPAW_SOULS_DB: 'story.db' });
 	if (!RECORD) compare(['--db', pathToFileURL(join(root, 'shared x.db')).href, 'soul', 'list']);
 } else
 	for (let n = 0; n < Number(commands); n++)
 		compare([...pick(n < 10 ? steps.slice(0, 3) : steps)(), ...output()]);
-for (const problem of differences(
-	join(root, 'a/.ghostpaw/souls.db'),
-	join(root, 'b/.ghostpaw/souls.db'),
-	(json, side) => scrub(json, 'ab'[side]),
-)) {
-	failures++;
-	console.log(`✗ database ${problem}`);
-}
+for (const file of commands === 'fixed'
+	? ['.ghostpaw/souls.db', 'story.db']
+	: ['.ghostpaw/souls.db'])
+	for (const problem of differences(join(root, 'a', file), join(root, 'b', file), (json, side) =>
+		scrub(json, 'ab'[side]),
+	)) {
+		failures++;
+		console.log(`✗ database ${problem}`);
+	}
 if (RECORD)
 	writeFileSync(
 		RECORD,

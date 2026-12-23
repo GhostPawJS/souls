@@ -306,6 +306,11 @@ module Ether = struct
   include Ether
 
   let count db ?source_id () = count ?source_id db
+
+  let manifest db ?now ?name ?description ?slug (entry : entry) =
+    manifest ?name ?description ?slug db ~entry_name:entry.name ~entry_description:entry.description
+      ~content:entry.content
+      ~now:(given now)
   let search db ?source_id ?category ?limit query = search ?source_id ?category ?limit db query
 
   type 'a task = 'a Task.t

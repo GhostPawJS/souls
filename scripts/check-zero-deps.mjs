@@ -2,7 +2,8 @@
 // Fails when the published package would pull in anything at install or run time:
 // non-empty dependencies / optionalDependencies / peerDependencies / bundleDependencies in package.json,
 // node_modules inside the packed tarball, or a packed JS file importing a bare specifier
-// that is not a Node.js built-in. Also when the OCaml library shows its SQLite to others.
+// that is not a Node.js built-in. Also when the OCaml library shows its SQLite to others,
+// or would not compile on glibc.
 // Run after `npm run build` and `npm run build:native`.
 // Usage: node scripts/check-zero-deps.mjs [--allow name1,name2]
 import { execFileSync } from 'node:child_process';
@@ -63,6 +64,12 @@ if (existsSync(archive)) {
 	if (visible.length > 0)
 		problems.push(`${archive} exports ${visible.length} symbols of SQLite, such as${visible[0]}`);
 }
+
+// SQLite needs GNU definitions on glibc; macOS and Alpine compile without them and would not tell.
+const binding = readFileSync('native/souls_db.c', 'utf8');
+const definition = binding.indexOf('#define _GNU_SOURCE');
+if (definition < 0 || definition > binding.indexOf('#include'))
+	problems.push('native/souls_db.c does not define _GNU_SOURCE before its first #include');
 
 if (problems.length > 0) {
 	console.error(`zero-deps check failed for ${pkg.name}@${pkg.version}:`);

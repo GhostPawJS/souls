@@ -819,6 +819,10 @@ module Ether : sig
   val entry : db -> int -> entry option
   val search : db -> ?source_id:string -> ?category:string -> ?limit:float -> string -> found list
 
+  (** Creates a soul in [db], usually not the catalogue, from an entry: its content becomes the
+      essence. The entry's name and description serve unless others are given. *)
+  val manifest : db -> ?now:float -> ?name:string -> ?description:string -> ?slug:string -> entry -> Soul.t
+
   type 'a task = 'a Souls_engine.Task.t
 
   type refreshed = Souls_engine.Ether_refresh.result = {

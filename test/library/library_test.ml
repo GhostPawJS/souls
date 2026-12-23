@@ -330,6 +330,48 @@ let%test_unit "what goes wrong on the way is an error, and keeps the entries [bu
   let url, _ = with_server [] Fun.id in
   with_catalogue url (fun db -> fails (is_error Ether_fetch) (fun () -> refresh db))
 
+let%test_unit "prompts of every kind are found and become souls" =
+  let long = String.make 250 'x' in
+  let json =
+    {|{"prompts":[
+        {"agent_name":"Planner","description":" Plans ","full_data":{"System Prompt":"Plan 100% of the \"day\"","Creation Date":"2025"},
+         "features":{"is_agent":true,"is_public":true,"is_old":false},"metadata":{"original_filename":"p.json"}},
+        {"agent_name":"Wordy","full_data":{"System Prompt":"|}
+    ^ long ^ {|"}},
+        {"agent_name":"Empty","full_data":{}}, 5]}|}
+  in
+  let csv = "act,prompt,type,contributor\r\nCook,\"Say \"\"soup\"\"\r\ntwice\",food,ann\r\n,nobody,,\r\n" in
+  ignore
+    (with_server [ Some (answer json); Some (answer csv); Some (answer "act\nonly") ] (fun url ->
+         let db = Souls.Ether.open_ ":memory:" in
+         Fun.protect ~finally:(fun () -> Souls.close db) @@ fun () ->
+         Souls.Ether.register db { (source (url ^ "/a")) with id = "a"; kind = "github-json" };
+         Souls.Ether.register db { (source (url ^ "/b")) with id = "b" };
+         let written = List.map (fun (it : Souls.Ether.refreshed) -> it.entries_written) (Souls_http.run (Souls.Ether.refresh_all db ())) in
+         check "all but the empty ones" (written = [ 2; 1 ]);
+         let one ?source_id ?category query =
+           match Souls.Ether.search db ?source_id ?category query with
+           | [ found ] -> Option.get (Souls.Ether.entry db found.id)
+           | found -> failwith (query ^ ": " ^ string_of_int (List.length found))
+         in
+         let planner = one ~category:"agent" "Plan" and cook = one ~source_id:"b" "soup" in
+         check planner.description (planner.description = "Plans" && planner.external_id = "p.json");
+         check "metadata" (Souls.json_to_string planner.metadata = {|{"creationDate":"2025","is_agent":true,"is_public":true}|});
+         check cook.content (cook.content = "Say \"soup\"\r\ntwice" && cook.category = Some "food");
+         (* This is no search expression, so it is looked for as it stands. *)
+         check "as it stands" ((one "\"day").id = planner.id);
+         with_db (fun souls ->
+             let soul = Souls.Ether.manifest souls ~now ~slug:"plan" planner in
+             check soul.essence (soul.name = "Planner" && soul.essence = planner.content && soul.description = "Plans");
+             let wordy = Souls.Ether.manifest souls ~now (one "Wordy") in
+             check wordy.description (wordy.description = String.sub long 0 200 ^ "...");
+             fails (is_error Ether) (fun () -> Souls.Ether.manifest souls ~name:" " planner));
+         fails (is_error Ether_parse) (fun () -> Souls_http.run (Souls.Ether.refresh db "b"));
+         check "the entries stay" (Souls.Ether.count db ~source_id:"b" () = 1);
+         fails (is_error Ether_not_found) (fun () -> Souls.Ether.remove_source db "c");
+         Souls.Ether.register_known db;
+         check "known sources" (List.length (Souls.Ether.sources db) > 2)))
+
 let%test_unit "whoever waits for a lock lets the holder work [budget 3s: a lock held for a while]" =
   let folder = Filename.temp_dir "souls-library" "" in
   let path = Filename.concat folder "souls.db" in
