@@ -85,7 +85,7 @@ let aligned db soul_id =
         (fun row -> (Db.int row c_id, Grams.of_text (Db.text row (Db.col 1 "principle"))));
     cited =
       Db.all db
-        "SELECT sc.shard_id AS shard_id, sc.trait_id AS trait_id FROM shard_citations sc JOIN soul_traits t ON t.id = sc.trait_id WHERE sc.shard_id IN (SELECT id FROM soul_shards WHERE withdrawn_at IS NULL) AND t.soul_id = ? AND t.status = 'active' ORDER BY sc.trait_id"
+        "SELECT sc.shard_id AS shard_id, sc.trait_id AS trait_id FROM shard_citations sc JOIN soul_traits t ON t.id = sc.trait_id WHERE (SELECT withdrawn_at IS NULL FROM soul_shards WHERE id = sc.shard_id) AND t.soul_id = ? AND t.status = 'active' ORDER BY sc.trait_id"
         [ Db.of_int soul_id ]
         (fun row -> (Db.int row (Db.col 0 "shard_id"), Db.int row (Db.col 1 "trait_id")));
   }
@@ -138,7 +138,7 @@ let signals ?(stale_days = default_stale_days) db soul_id ~now =
       let stale_ms = stale_days *. Calendar.day_ms in
       let essence = Grams.of_text soul.essence in
       Db.all db
-        "SELECT t.id AS id, t.principle AS principle, t.generation AS generation, t.created_at AS created_at, MAX(sc.created_at) AS cited_at, COUNT(DISTINCT sc.shard_id) AS citations FROM soul_traits t LEFT JOIN shard_citations sc ON sc.trait_id = t.id AND sc.shard_id IN (SELECT id FROM soul_shards WHERE withdrawn_at IS NULL) WHERE t.soul_id = ? AND t.status = 'active' GROUP BY t.id"
+        "SELECT t.id AS id, t.principle AS principle, t.generation AS generation, t.created_at AS created_at, MAX(sc.created_at) AS cited_at, COUNT(DISTINCT sc.shard_id) AS citations FROM soul_traits t LEFT JOIN shard_citations sc ON sc.trait_id = t.id AND (SELECT withdrawn_at IS NULL FROM soul_shards WHERE id = sc.shard_id) WHERE t.soul_id = ? AND t.status = 'active' GROUP BY t.id"
         [ Db.of_int soul_id ]
         (fun row ->
           let principle = Db.text row (Db.col 1 "principle") in

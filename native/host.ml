@@ -101,12 +101,18 @@ let read_line () =
 
 type content = Content of string | Missing | Unreadable
 
+let rec is_below_file path =
+  let folder = Filename.dirname path in
+  match kind folder with
+  | 0 -> folder <> path && is_below_file folder
+  | of_folder -> of_folder <> 2
+
 (** Reads a file, or standard input for [-]. *)
 let read_file path =
   if path = "-" then Content (read_stdin ())
   else
     match kind path with
-    | 0 -> Missing
+    | 0 -> if is_below_file path then Unreadable else Missing
     | 2 -> Unreadable
     | _ -> (
         match In_channel.with_open_bin path In_channel.input_all with

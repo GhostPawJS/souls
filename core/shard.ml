@@ -119,7 +119,7 @@ let any =
 
 type page = { items : t list; total : int; has_more : bool }
 
-(** The matching part of a query with its parameters. Lists show pending shards by default,
+(** The conditions of a query with their parameters. Lists show pending shards by default,
     searches all. *)
 let matching ?query options ~now =
   let status = Option.value options.status ~default:(if query = None then Pending else All) in
@@ -155,35 +155,64 @@ let matching ?query options ~now =
         [ ("ss.created_at > ?", [ Db.of_real (now -. Num.unfused (days *. Calendar.day_ms)) ]) ]
     | None -> []
   in
-  ( " FROM soul_shards ss WHERE "
-    ^ (match conditions with
-      | [] -> "1 = 1"
-      | _ -> Text.concat " AND " (List.map fst conditions)),
+  ( (match conditions with
+    | [] -> "1 = 1"
+    | _ -> Text.concat " AND " (List.map fst conditions)),
     Slice.concat_map snd conditions )
 
 let is_empty_query = function Some query -> Text.is_blank query | None -> false
+
+let c_count = Db.col 0 "count"
+
+(** Whether it is quicker to sort all shards of a soul than to walk through those of all souls until
+    enough are found. Reading one with its links costs about four times as much as passing one. *)
+let is_rare db soul_id ~wanted =
+  let most = 1000 in
+  Db.one db
+    ("SELECT (SELECT COUNT(*) FROM (SELECT 1 FROM shard_souls WHERE soul_id = ? LIMIT "
+    ^ string_of_int (most + 1) ^ ")) AS count, COALESCE((SELECT MAX(id) FROM soul_shards), 0) AS last")
+    [ Db.of_int soul_id ]
+    (fun row ->
+      let count = Db.int row c_count and last = Db.int row (Db.col 1 "last") in
+      count <= most && 4. *. float_of_int (count * count) < wanted *. float_of_int last)
+  = Some true
+
+let of_soul = "shard_souls sr CROSS JOIN soul_shards ss ON ss.id = sr.shard_id WHERE sr.soul_id = ? AND "
 
 (** The latest first. The limit is a part of the statement, as it helps to choose the plan. *)
 let list ?query db options ~now =
   if is_empty_query query then []
   else
-    let from, params = matching ?query options ~now in
     let bound value = Num.max 0. (Num.trunc value) in
-    Db.all db
-      ("SELECT " ^ columns ^ from ^ " ORDER BY ss.created_at DESC LIMIT "
-      ^ Num.to_string (Num.min 1000. (bound options.limit))
-      ^ " OFFSET ?")
-      (params @ [ Db.of_real (bound options.offset) ])
-      of_row
+    let limit = Num.min 1000. (bound options.limit) and offset = bound options.offset in
+    let select from (conditions, params) order =
+      Db.all db
+        ("SELECT " ^ columns ^ " FROM " ^ from ^ conditions ^ " ORDER BY " ^ order ^ " LIMIT "
+       ^ Num.to_string limit ^ " OFFSET ?")
+        (params @ [ Db.of_real offset ])
+        of_row
+    in
+    match (query, options) with
+    | None, { soul_id = Some id; status = None | Some Pending; _ }
+      when is_rare db id ~wanted:(limit +. offset) ->
+        let conditions, params = matching { options with soul_id = None } ~now in
+        (* The index of pending shards, which serves the others, gives this order. *)
+        select of_soul (conditions, Db.of_int id :: params) "ss.created_at DESC, ss.id DESC"
+    | _ -> select "soul_shards ss WHERE " (matching ?query options ~now) "ss.created_at DESC"
 
-let c_count = Db.col 0 "count"
 let count_of db sql params = Option.value ~default:0 (Db.one db sql params (fun row -> Db.int row c_count))
 
 let count ?query db options ~now =
   if is_empty_query query then 0
   else
-    let from, params = matching ?query options ~now in
-    count_of db ("SELECT COUNT(*) AS count" ^ from) params
+    let count from (conditions, params) =
+      count_of db ("SELECT COUNT(*) AS count FROM " ^ from ^ conditions) params
+    in
+    match options.soul_id with
+    | Some id when query = None ->
+        let conditions, params = matching { options with soul_id = None } ~now in
+        count of_soul (conditions, Db.of_int id :: params)
+    | _ -> count "soul_shards ss WHERE " (matching ?query options ~now)
 
 let page ?query db options ~now =
   let items = list ?query db options ~now in
@@ -193,7 +222,7 @@ let page ?query db options ~now =
 
 (* {1 Counts} *)
 
-(* Those of one soul start there, as the pending shards of all others may be many more. *)
+(* Those of one soul start there, as the shards of all others may be many more. *)
 
 let pending_count db soul_id =
   count_of db

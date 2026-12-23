@@ -337,8 +337,9 @@ let () =
       print_endline (Souls.Soul.render db soul.id))
 ```
 
-`lib/souls.mli` documents every function. Only `ghostpaw-souls.http`, which
-refreshes the ether catalog, needs libcurl.
+`lib/souls.mli` documents every function. Building the package needs the headers of
+libcurl (`apt-get install libcurl4-openssl-dev`) for `ghostpaw-souls.http`, which
+refreshes the ether catalog. Programs that do not use that library do not link libcurl.
 
 ## Quick Start
 
@@ -529,14 +530,18 @@ and 1,000 traces:
 | `read.searchShards` | 5.6 ms | 2.6 ms (54%) | 2.0 ms (64%) |
 | MCP `tools/call` search | 6.7 ms | 4.2 ms (37%) | 3.6 ms (46%) |
 | First search on a new connection | 6.6 ms | 3.2 ms (51%) | 2.8 ms (58%) |
-| `read.pendingShardCount` | 8.1 ms | 0.49 ms (94%) | 0.37 ms (95%) |
-| `read.shardCountsPerSoul` | 12 ms | 12 ms (0%) | 12 ms (0%) |
-| `read.renderSoul` | 5.3 ms | 4.9 ms (7%) | 4.9 ms (7%) |
+| `read.pendingShardCount` | 4.3 ms | 0.22 ms (95%) | 0.19 ms (96%) |
+| `read.shardCountsPerSoul` | 6.2 ms | 6.2 ms (0%) | 6.1 ms (2%) |
+| `read.renderSoul` | 3.0 ms | 0.07 ms (98%) | 0.03 ms (99%) |
 | `read.searchTraces`, first page | 2.8 ms | 1.3 ms (55%) | 0.94 ms (67%) |
 | `read.dueTraces` | 62 ms | 3.7 ms (94%) | 1.7 ms (97%) |
 | `read.traceStats` | 228 ms | 2.9 ms (99%) | 2.4 ms (99%) |
 | `write.recordTrace` | 0.37 ms | 0.30 ms (18%) | 0.20 ms (45%) |
 | `write.recordTraceBatch` of 200 | 78 ms | 48 ms (38%) | 37 ms (53%) |
+
+With 100,000 shards, `read.renderSoul` takes 43 ms in 0.6.3, 0.13 ms in npm and 0.08 ms
+natively, `read.searchShards` 11 ms, 10 ms and 9.5 ms. The first page of all shards takes as
+long as in 0.6.3 there, 160 ms, as it says how many there are.
 
 Release 0.6.3 compared all pending shards of a soul with each other, so these were
 measured with 1,000 shards; the last two only once, as they took so long:

@@ -68,6 +68,8 @@ let read_file path =
   | Content text -> text
   | Missing -> Fault.other ("ENOENT: no such file or directory, open '" ^ path ^ "'")
   | Unreadable when Host.is_directory path -> Fault.other "EISDIR: illegal operation on a directory, read"
+  | Unreadable when not (Host.is_directory (Host.dirname path)) ->
+      Fault.other ("ENOTDIR: not a directory, open '" ^ path ^ "'")
   | Unreadable -> Fault.other ("EACCES: permission denied, open '" ^ path ^ "'")
 
 let read_value raw name =

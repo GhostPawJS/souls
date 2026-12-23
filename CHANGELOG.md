@@ -14,7 +14,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The engine is written in OCaml. The npm package is transpiled from it and keeps its API, types, `node:sqlite` storage and zero runtime dependencies. Commands, output, MCP replies, the schema and stored data are unchanged.
 - The Linux and macOS binaries are native executables of about 5 MB with SQLite built in. Linux binaries are static and also run on Alpine and other musl systems; they take time zones from the `tzdata` of the system and warn when it is missing. The Windows binary still embeds Node.js.
 - Dropping shards, readiness checks, soul profiles and trace statistics no longer slow down with the square of the number of pending shards.
-- The cost of a drop, a readiness check and the shard counts of a soul depends on the shards of that soul, no longer on those of all souls.
+- The cost of a drop, a readiness check, a rendered prompt and the shard counts of a soul depends on the shards of that soul, no longer on those of all souls.
 - Bundle sizes grow by a third to a half.
 - Refreshing the ether catalog inside a transaction of the caller nests in it instead of failing.
 - Building from source needs opam with OCaml 5.4, dune and Melange.

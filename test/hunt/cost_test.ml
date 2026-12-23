@@ -79,6 +79,24 @@ let%test_unit "a soul with little evidence does not pay for the others [budget 2
   same "sources" (fun db -> List.length (Shard.by_source ~soul_id:2 db));
   same "tags" (fun db -> List.length (Shard.by_tag ~soul_id:2 db))
 
+let%test_unit "a prompt and a page of one soul do not pay for the shards of others [budget 2s: a few prompts]" =
+  let with_trait filled =
+    let db = Lazy.force filled in
+    let shard = (Drop.one db (Sample.shard ~now ~souls:[ 2 ] "cited") Readiness.defaults).shard.id in
+    let evidence = { Refine.shard_ids = [ shard ]; operator = None; reason = None; strict = None; check = Readiness.defaults } in
+    ignore (Refine.add_trait db 2 ~principle:"Cites" ~provenance:"seen" evidence);
+    db
+  in
+  let small = lazy (with_trait small) and large = lazy (with_trait large) in
+  let same name work =
+    is_linear ~limit:4. name
+      (fun () -> for _ = 1 to 50 do ignore (work (Lazy.force small)) done)
+      (fun () -> for _ = 1 to 50 do ignore (work (Lazy.force large)) done)
+  in
+  same "prompt" (fun db -> ignore (Publication.render db 2 Publication.plain); "");
+  same "count" (fun db -> string_of_int (Shard.count db { Shard.any with soul_id = Some 2 } ~now));
+  same "signals" (fun db -> string_of_int (List.length (Evidence.report db 2 Evidence.defaults ~now).signals))
+
 let%test_unit "a line of 900 traces is followed in a moment [budget 5s: 900 successions]" =
   Sample.with_db (fun db ->
       ignore (Sample.soul db "Fox");

@@ -26,7 +26,7 @@ let traits db soul_id options =
         ("citations * 1.0 / MAX(1, (? - t.created_at) / 86400000.0)", [ Db.of_real now ])
   in
   Db.all db
-    ("SELECT t.id AS id, t.principle AS principle, t.provenance AS provenance, COUNT(DISTINCT sc.shard_id) AS citations FROM soul_traits t LEFT JOIN shard_citations sc ON sc.trait_id = t.id AND sc.shard_id IN (SELECT id FROM soul_shards WHERE withdrawn_at IS NULL) WHERE t.soul_id = ? AND t.status = 'active' GROUP BY t.id ORDER BY "
+    ("SELECT t.id AS id, t.principle AS principle, t.provenance AS provenance, COUNT(DISTINCT sc.shard_id) AS citations FROM soul_traits t LEFT JOIN shard_citations sc ON sc.trait_id = t.id AND (SELECT withdrawn_at IS NULL FROM soul_shards WHERE id = sc.shard_id) WHERE t.soul_id = ? AND t.status = 'active' GROUP BY t.id ORDER BY "
     ^ order ^ " DESC, t.created_at ASC")
     (Db.of_int soul_id :: params)
     (fun row ->

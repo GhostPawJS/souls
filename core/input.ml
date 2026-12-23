@@ -191,7 +191,7 @@ let settlement ?at input : Trace_change.settlement =
   {
     state = outcome (the_text "as" input);
     reason = the_text "reason" input;
-    at = (match field "at" moment input with None -> at | given -> given);
+    at = (match strict_field "at" moment input with None -> at | given -> given);
   }
 
 let trace ?(soul = "soulId") input : Trace_change.input =
@@ -201,13 +201,13 @@ let trace ?(soul = "soulId") input : Trace_change.input =
       List.map (fun link -> (the_id soul link, role (get link "role"))) (Json.items (get input "souls"));
     tags = texts "tags" input;
     weight = number "weight" input;
-    created_at = field "createdAt" moment input;
-    updated_at = field "updatedAt" moment input;
+    created_at = strict_field "createdAt" moment input;
+    updated_at = strict_field "updatedAt" moment input;
     due_at = field "dueAt" moment input;
     supersedes = int "supersedes" input;
     merged_from = ints "mergedFrom" input;
     reason = text "reason" input;
-    settlement = field "settle" (settlement ?at:(field "at" moment input)) input;
+    settlement = field "settle" (settlement ?at:(strict_field "at" moment input)) input;
     is_import = is_set "import" input;
   }
 
@@ -279,9 +279,9 @@ let roll db id input =
     {
       state = Option.fold (text "as" input) ~none:Trace.Done ~some:outcome;
       reason = Option.value (text "reason" input) ~default:"rolled forward";
-      at = field "at" moment input;
+      at = strict_field "at" moment input;
     }
   in
   let own = List.filter (fun (name, _) -> name <> "souls") (Json.fields input) in
-  let next = { (trace (Json.record own)) with due_at = Some (moment (get input "nextDue")) } in
+  let next = { (trace (Json.record own)) with due_at = field "nextDue" moment input } in
   Trace_change.roll db id settlement next (context input) ?text:(text "text" input)

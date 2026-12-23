@@ -12,5 +12,6 @@
  (description "Identities whose traits grow from evidence, with full history, on SQLite: a library, a command line and an MCP server.")
  (depends
   (ocaml (>= 5.4))
+  conf-libcurl
   (melange :with-dev-setup)
   (hunt :with-test)))

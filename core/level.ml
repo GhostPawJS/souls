@@ -57,7 +57,7 @@ type verdict = {
 
 let backed_shards db ~has_merges trait_id =
   Shard.count_of db
-    ("SELECT count(DISTINCT c.shard_id) AS count FROM shard_citations c JOIN shard_traces st ON st.shard_id=c.shard_id JOIN soul_traces t ON t.id=st.trace_id WHERE c.shard_id IN (SELECT id FROM soul_shards WHERE withdrawn_at IS NULL) AND c.trait_id=? AND t.state IN (0,1) AND "
+    ("SELECT count(DISTINCT c.shard_id) AS count FROM shard_citations c JOIN shard_traces st ON st.shard_id=c.shard_id JOIN soul_traces t ON t.id=st.trace_id WHERE (SELECT withdrawn_at IS NULL FROM soul_shards WHERE id = c.shard_id) AND c.trait_id=? AND t.state IN (0,1) AND "
     ^ Trace.is_head ~has_merges)
     [ Db.of_int trait_id ]
 

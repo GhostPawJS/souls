@@ -177,6 +177,13 @@ export const edges = [
 	['write', 'settleTrace', [2, { as: 'done', reason: 'x' }]],
 	['write', 'settleTrace', [2, { as: 'done', reason: 'x' }]],
 	['write', 'rollTrace', [2, { nextDue: 'tomorrow', reason: 'x' }]],
+	// What is left out differs from what is null, and not in the same way everywhere.
+	trace({ createdAt: null }),
+	trace({ updatedAt: null }),
+	trace({ updatedAt: null, import: true }),
+	trace({ settle: { as: 'done', reason: 'x', at: null } }),
+	['write', 'settleTrace', [3, { as: 'done', reason: 'x', at: null }]],
+	...[{ at: null }, { nextDue: null }, {}].map((fields) => ['write', 'rollTrace', [4, fields]]),
 	['write', 'compactTraces', [{ vacuum: true }]],
 	['write', 'compactTraces', []],
 	...[
