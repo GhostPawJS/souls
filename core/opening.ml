@@ -41,6 +41,9 @@ let close opened =
   Db.close opened.db;
   report "total" opened.since
 
+(** Closes after an exception, which must not give way to another one. *)
+let abandon opened = if Db.is_open opened.db then try close opened with _ -> ()
+
 let create_directory path =
   let directory = Host.dirname path in
   match Host.make_directory directory with
@@ -78,7 +81,7 @@ let open_ ?(is_quiet = false) path =
   with
   | () -> opened
   | exception error ->
-      close opened;
+      abandon opened;
       Fault.rethrow error
 
 let use path run =
@@ -88,5 +91,5 @@ let use path run =
       close opened;
       value
   | exception error ->
-      close opened;
+      abandon opened;
       Fault.rethrow error

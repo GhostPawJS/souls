@@ -68,6 +68,17 @@ let%test_unit "a shard more costs the same however many there are, unless the so
   let drop db = Drop.one db (Sample.shard ~now ~souls:[ 2 ] "one more") Readiness.defaults in
   is_linear ~limit:4. "drop" (fun () -> ignore (drop (Lazy.force small))) (fun () -> ignore (drop (Lazy.force large)))
 
+let%test_unit "a soul with little evidence does not pay for the others [budget 2s: a few counts]" =
+  let same name work =
+    is_linear ~limit:4. name
+      (fun () -> for _ = 1 to 50 do ignore (work (Lazy.force small)) done)
+      (fun () -> for _ = 1 to 50 do ignore (work (Lazy.force large)) done)
+  in
+  same "readiness" (fun db -> Readiness.check db 2 { Readiness.defaults with now = Some now });
+  same "pending" (fun db -> Shard.pending_count db 2);
+  same "sources" (fun db -> List.length (Shard.by_source ~soul_id:2 db));
+  same "tags" (fun db -> List.length (Shard.by_tag ~soul_id:2 db))
+
 let%test_unit "a line of 900 traces is followed in a moment [budget 5s: 900 successions]" =
   Sample.with_db (fun db ->
       ignore (Sample.soul db "Fox");

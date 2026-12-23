@@ -71,17 +71,19 @@ let validate ?strict ?(limit = Trait.default_limit) db soul_id plan =
   in
   let is_active id = List.mem_assoc id active in
   let planned =
-    List.concat_map (fun group -> group.sources) plan.consolidations @ plan.promoted @ plan.carried
+    Slice.concat_map (fun group -> group.sources) plan.consolidations @ plan.promoted @ plan.carried
   in
-  let _, duplicate =
-    List.fold_left
-      (fun (seen, repeated) id ->
-        if List.mem id seen then (seen, id :: repeated) else (id :: seen, repeated))
-      ([], []) planned
+  let seen = Tbl.create () in
+  let duplicate =
+    List.filter
+      (fun id ->
+        let is_known = Tbl.mem seen id in
+        Tbl.set seen id ();
+        is_known)
+      planned
   in
-  let duplicate = List.rev duplicate in
   let invalid = List.filter (fun id -> not (is_active id)) planned in
-  let missing = List.filter (fun id -> not (List.mem id planned)) (List.map fst active) in
+  let missing = List.filter (fun id -> not (Tbl.mem seen id)) (List.map fst active) in
   let count = List.length active in
   let resulting = List.length plan.carried + List.length plan.consolidations in
   let limit_errors =
@@ -137,7 +139,7 @@ let validate ?strict ?(limit = Trait.default_limit) db soul_id plan =
           else None)
         plan.promoted
   in
-  let errors = limit_errors @ List.concat_map group_errors plan.consolidations in
+  let errors = limit_errors @ Slice.concat_map group_errors plan.consolidations in
   let verdict =
     {
       missing;
@@ -225,7 +227,7 @@ let up ?strict ?limit db soul_id plan (options : Readiness.options) =
             Db.of_int level;
             Db.of_text soul.essence;
             Db.of_text plan.essence;
-            stored_ids (List.concat_map (fun group -> group.sources) plan.consolidations);
+            stored_ids (Slice.concat_map (fun group -> group.sources) plan.consolidations);
             stored_ids plan.promoted;
             stored_ids plan.carried;
             stored_ids merged;

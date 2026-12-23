@@ -165,11 +165,11 @@ let alignment = function
           ("kind", text "reinforcing"); ("traitId", int trait_id); ("similarity", num similarity);
         ]
 
-let cluster report (options : Evidence.options) (c : Evidence.cluster) =
+let cluster ~behind (options : Evidence.options) (c : Evidence.cluster) =
   let members = if options.is_full then c.members else Evidence.shown options c.members in
   Json.record
     ([
-       ("members", Json.list (fun s -> shard s ~traces:(Evidence.behind report s)) members);
+       ("members", Json.list (fun s -> shard s ~traces:(behind s)) members);
        ("weight", num c.weight);
        ("sourceDiversity", int c.source_diversity);
        ("avgFreshness", num c.freshness);
@@ -221,7 +221,7 @@ let evidence (options : Evidence.options) (r : Evidence.report) =
     [
       ("soulId", int r.soul_id);
       ("pendingCount", int r.pending);
-      ("clusters", Json.list (cluster r options) r.clusters);
+      ("clusters", Json.list (cluster ~behind:(Evidence.behind r) options) r.clusters);
       ("traitSignals", Json.list signal r.signals);
       ("tensions", Json.list tension r.tensions);
       ("consolidationSuggestions", Json.list suggestion r.consolidations);

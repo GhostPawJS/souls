@@ -16,7 +16,7 @@ let kind_of (schema : Json_schema.t) =
 
 (** Every field, those of nested objects included. *)
 let rec rows ?(prefix = "") (schema : Json_schema.t) =
-  List.concat_map
+  Slice.concat_map
     (fun (name, (property : Json_schema.t)) ->
       let branches = if List.is_empty property.one_of then [ property ] else property.one_of in
       let fields (branch : Json_schema.t) =
@@ -31,7 +31,7 @@ let rec rows ?(prefix = "") (schema : Json_schema.t) =
       in
       let kind = kind_of property in
       let about =
-        match (property.description, List.concat_map fields branches) with
+        match (property.description, Slice.concat_map fields branches) with
         | Some text, _ when not (Text.is_blank text) -> Text.trim text
         | _, [] -> kind ^ " value."
         | _, fields ->
@@ -52,10 +52,10 @@ let rec rows ?(prefix = "") (schema : Json_schema.t) =
         | None -> []
         | Some items ->
             let kinds = if List.is_empty items.one_of then [ items ] else items.one_of in
-            List.concat_map (rows ~prefix:(prefix ^ name ^ "[].")) kinds
+            Slice.concat_map (rows ~prefix:(prefix ^ name ^ "[].")) kinds
       in
       { name = prefix ^ name; kind; is_required = List.mem name schema.required; description }
-      :: List.concat_map nested branches)
+      :: Slice.concat_map nested branches)
     schema.properties
 
 (* {1 Documents} *)
@@ -98,7 +98,7 @@ let describe_tool (tool : Tool.t) =
     "| --- | --- | --- | --- |";
   ]
   @ List.map row (rows tool.schema)
-  @ List.concat_map (fun action -> [ ""; "```sh"; example ?action tool; "```" ]) actions
+  @ Slice.concat_map (fun action -> [ ""; "```sh"; example ?action tool; "```" ]) actions
   @ [ "" ]
 
 let document () =
@@ -145,7 +145,7 @@ let document () =
        "Inspect schemas with `" ^ bin ^ " describe <tool>`. Use `--db <path>` to select a database.";
        "";
      ]
-    @ List.concat_map describe_tool Command.tools
+    @ Slice.concat_map describe_tool Command.tools
     @ [ "## Workflow guides"; "" ]
     @ List.map workflow Guides.all
     @ [ ""; "## Principles"; "" ]

@@ -17,6 +17,7 @@ exception Storage of int * string  (** SQLite: extended result code and message 
 
 let raise_ code message = raise (Souls (code, message))
 let other message = raise (Other message)
+let range = other
 let rethrow = raise
 
 let () =
@@ -28,6 +29,14 @@ let code = function Souls (code, _) -> Some code | _ -> None
 (* The low byte is the primary code: 1 a refused statement, 5 busy, 6 locked, 19 a constraint. *)
 let storage = function Storage (code, _) -> code land 255 | _ -> 0
 let is_busy error = match storage error with 5 | 6 -> true | _ -> false
+
+(** Whether a signal handler of the program raised it, such as a timeout, which nobody here may
+    keep to themselves. *)
+let is_foreign = function
+  | Souls _ | Other _ | Storage _ | Sys_error _ | Failure _ | Invalid_argument _ | Not_found
+  | Stack_overflow | Out_of_memory ->
+      false
+  | _ -> true
 
 let class_name = function
   | Conflict -> "SoulsConflictError"
@@ -47,7 +56,7 @@ let message = function
 
 (** The error as shown for unexpected failures: class name and message. *)
 let describe error =
-  (match error with Souls (code, _) -> class_name code | _ -> "Error") ^ ": " ^ message error
+  (match error with Souls (code, _) -> class_name code | Other "Invalid time value" -> "RangeError" | _ -> "Error") ^ ": " ^ message error
 
 let () =
   Printexc.register_printer (function

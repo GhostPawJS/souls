@@ -209,7 +209,7 @@ let record_all db inputs =
           try
             let input, context = read () in
             record db input context
-          with error ->
+          with error when not (Fault.is_foreign error) ->
             Fault.raise_ Validation
               ("Line " ^ string_of_int (index + 1) ^ ": " ^ Fault.message error))
         inputs)

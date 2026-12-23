@@ -38,6 +38,7 @@
 			"!**/*.d.cts",
 			"!**/*.d.mts",
 			"!**/ether_dump.json",
+			"!**/recorded_*.json",
 			"!plugin.json",
 			"!mcp.json",
 			"!server.json",

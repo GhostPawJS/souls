@@ -58,12 +58,13 @@ let candidate_of_row row =
     inserted_at = Db.real row (Db.col 4 "inserted_at");
   }
 
-let of_shards = " FROM soul_shards ss JOIN shard_souls sr ON sr.shard_id = ss.id WHERE sr.soul_id = ? AND ss.withdrawn_at IS NULL AND ss.status = 'pending' AND ss.sealed = 0 AND COALESCE(ss.occurred_at,ss.created_at) > ?"
+(* Starts at the soul, as the pending shards of all others may be many more. SQLite cannot know. *)
+let of_shards = " FROM shard_souls sr CROSS JOIN soul_shards ss ON ss.id = sr.shard_id WHERE sr.soul_id = ? AND ss.withdrawn_at IS NULL AND ss.status = 'pending' AND ss.sealed = 0 AND COALESCE(ss.occurred_at,ss.created_at) > ?"
 
 let candidates db soul_id ~since =
   Db.all db
     ("SELECT ss.id AS id,ss.content AS content,ss.source AS source,COALESCE(ss.occurred_at,ss.created_at) AS occurred_at,COALESCE(ss.inserted_at,ss.created_at) AS inserted_at"
-   ^ of_shards)
+   ^ of_shards ^ " ORDER BY ss.created_at,ss.id")
     [ Db.of_int soul_id; Db.of_real since ]
     candidate_of_row
 
@@ -141,7 +142,7 @@ let backing live shards =
     match Tbl.find by_shard at with
     | None -> []
     | Some traces ->
-        List.concat_map (fun trace -> Option.value (Tbl.find by_trace trace) ~default:[]) traces
+        Slice.concat_map (fun trace -> Option.value (Tbl.find by_trace trace) ~default:[]) traces
   in
   (Tbl.size by_shard, linked)
 

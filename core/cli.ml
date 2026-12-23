@@ -115,7 +115,7 @@ let help words =
 
 let completions shell =
   let add words word = if List.mem word words then words else word :: words in
-  let paths = List.concat_map (fun (command : Command.t) -> command.path) Command.all in
+  let paths = Slice.concat_map (fun (command : Command.t) -> command.path) Command.all in
   let words =
     Text.concat " "
       (List.rev (List.fold_left add [] paths)

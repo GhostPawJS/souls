@@ -9,6 +9,7 @@ type param = Null | Integer of int | Real of float | Text of string
 external sqlite_open : string -> handle = "souls_db_open"
 external sqlite_close : handle -> unit = "souls_db_close"
 external sqlite_exec : handle -> string -> unit = "souls_db_exec"
+external number : int -> statement = "%identity"
 external sqlite_prepare : handle -> string -> statement = "souls_db_prepare"
 external finalize : statement -> unit = "souls_db_finalize" [@@noalloc]
 external bind : statement -> param list -> unit = "souls_db_bind"
@@ -22,14 +23,13 @@ external real : row -> (col[@untagged]) -> (float[@unboxed]) = "souls_no_bytecod
 external text : row -> col -> string = "souls_col_text"
 external is_null : row -> col -> bool = "souls_col_null" [@@noalloc]
 
-type cached = { statement : statement; mutable busy : bool }
+type cached = { mutable statement : statement; mutable busy : bool }
 
 type t = {
   handle : handle;
   statements : (string, cached) Hashtbl.t;
   mutable depth : int;
   mutable patience : Patience.t option;
-  mutable running : int;  (** statements being stepped through right now *)
   mutable is_open : bool;
 }
 
@@ -37,13 +37,15 @@ type t = {
 
 (** Opens a file for writing, or for reading if that is all it allows, and creates it if need be. *)
 let open_ path =
-  { handle = sqlite_open path; statements = Hashtbl.create 32; depth = 0; patience = None; running = 0; is_open = true }
+  { handle = sqlite_open path; statements = Hashtbl.create 32; depth = 0; patience = None; is_open = true }
 
+let is_open db = db.is_open
 let demand_open db = if not db.is_open then Fault.other "database is not open"
 
 let close db =
   demand_open db;
-  if db.running > 0 then Fault.other "database is in use";
+  if Hashtbl.fold (fun _ cached busy -> busy || cached.busy) db.statements false then
+    Fault.other "database is in use";
   db.is_open <- false;
   Hashtbl.iter (fun _ cached -> finalize cached.statement) db.statements;
   Hashtbl.reset db.statements;
@@ -77,7 +79,6 @@ let int_opt row col = if is_null row col then None else Some (int row col)
 let real_opt row col = if is_null row col then None else Some (real row col)
 let text_opt row col = if is_null row col then None else Some (text row col)
 
-
 external column_count : row -> int = "souls_col_count" [@@noalloc]
 external column_name : row -> int -> string = "souls_col_name"
 external column_type : row -> int -> int = "souls_col_type" [@@noalloc]
@@ -94,37 +95,49 @@ let fields row =
 
 (* {1 Statements} *)
 
-(** Runs [use] on the cached statement; a nested use of the same SQL gets its own. *)
+let not_yet = number 0
+
+(** Runs [use] on the cached statement; a nested use of the same SQL gets its own.
+
+    A signal handler may raise an exception wherever memory is allocated. Hence what must not be
+    forgotten, a new statement or that one is in use, is noted without allocating in between. *)
 let with_statement db sql params use =
   demand_open db;
-  let cached, nested =
+  let cached =
     match Hashtbl.find_opt db.statements sql with
-    | Some ({ busy = false; _ } as cached) -> (cached, false)
-    | Some _ -> ({ statement = prepare db sql; busy = false }, true)
+    | Some cached -> cached
     | None ->
-        let cached = { statement = prepare db sql; busy = false } in
+        let cached = { statement = not_yet; busy = false } in
         Hashtbl.add db.statements sql cached;
-        (cached, false)
+        cached
   in
-  cached.busy <- true;
-  db.running <- db.running + 1;
-  let release () =
-    db.running <- db.running - 1;
-    if nested then finalize cached.statement
-    else (
-      reset cached.statement;
-      cached.busy <- false)
-  in
-  match
-    bind cached.statement params;
-    use cached.statement
-  with
-  | result ->
-      release ();
-      result
-  | exception error ->
-      release ();
-      raise error
+  if cached.busy then (
+    let statement = prepare db sql in
+    match
+      bind statement params;
+      use statement
+    with
+    | result ->
+        finalize statement;
+        result
+    | exception error ->
+        finalize statement;
+        raise error)
+  else (
+    if cached.statement = not_yet then cached.statement <- prepare db sql;
+    match
+      cached.busy <- true;
+      bind cached.statement params;
+      use cached.statement
+    with
+    | result ->
+        reset cached.statement;
+        cached.busy <- false;
+        result
+    | exception error ->
+        reset cached.statement;
+        cached.busy <- false;
+        raise error)
 
 let one db sql params read =
   with_statement db sql params (fun row -> if step row then Some (read row) else None)
@@ -171,6 +184,6 @@ let change db sql params =
 (* {1 Transactions} *)
 
 let transaction db body =
-  Nesting.transaction ~exec:(exec db) ~patiently:(patiently db) ~depth:db.depth
+  Nesting.transaction ~exec:(exec db) ~is_idle:(fun () -> is_idle db) ~patiently:(patiently db) ~depth:db.depth
     ~set_depth:(fun depth -> db.depth <- depth)
     body

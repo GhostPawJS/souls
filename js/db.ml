@@ -8,6 +8,7 @@ type param
 type outcome
 
 external exec : t -> string -> unit = "exec" [@@mel.send]
+external is_open : t -> bool = "isOpen" [@@mel.get]
 external close : t -> unit = "close" [@@mel.send]
 external prepare : t -> string -> statement = "prepare" [@@mel.send]
 external get : statement -> param array -> row option = "get"
@@ -42,7 +43,6 @@ external text : row -> col -> string = "" [@@mel.get_index]
 external int_opt : row -> col -> int option = "" [@@mel.get_index] [@@mel.return nullable]
 external real_opt : row -> col -> float option = "" [@@mel.get_index] [@@mel.return nullable]
 external text_opt : row -> col -> string option = "" [@@mel.get_index] [@@mel.return nullable]
-
 
 external as_json : row -> Json.t = "%identity"
 
@@ -143,7 +143,7 @@ external set_depth : depths -> t -> int -> unit = "set" [@@mel.send]
 
 let transaction db body =
   let depth = Option.value (depth_of depths db) ~default:0 in
-  Nesting.transaction ~exec:(exec db) ~patiently:(patiently db) ~depth
+  Nesting.transaction ~exec:(exec db) ~is_idle:(fun () -> is_idle db) ~patiently:(patiently db) ~depth
     ~set_depth:(set_depth depths db) body
 
 (* {1 Opening} — command line and MCP server only. *)

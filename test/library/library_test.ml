@@ -322,6 +322,7 @@ let%test_unit "what goes wrong on the way is an error, and keeps the entries [bu
   failing (fun url -> "HTTP 500 for " ^ url) [ Some (answer ~status:"500 Internal Server Error" "no") ];
   failing (fun _ -> "transfer closed with 91 bytes remaining to read")
     [ Some "HTTP/1.1 200 OK\r\nContent-Length: 100\r\n\r\ntoo short" ];
+  failing (fun _ -> "socket hang up") [ Some "HTTP/1.1 200 OK\r\nETag: \"v1\"\r\n" ];
   failing (fun _ -> "Too many redirects (>5).") (List.init 6 (fun _ -> Some (answer ~status:"301 Moved" ~headers:[ "Location: /again" ] "")));
   failing (fun _ -> "Request timed out after 150ms.") ~timeout:150. [ None ];
   with_catalogue "file:///etc/hosts" (fun db -> fails (is_error Ether_fetch) (fun () -> refresh db));
@@ -364,3 +365,40 @@ let%test_unit "whoever waits for a lock lets the holder work [budget 3s: a lock 
         && (Option.get (Souls.Soul.find holder soul.id)).last_attuned_at = Some now));
   Array.iter (fun name -> Sys.remove (Filename.concat folder name)) (Sys.readdir folder);
   Sys.rmdir folder
+
+exception Timeout
+
+let%test_unit "a signal handler may raise at any time [budget 5s: hundreds of timeouts]" =
+  let db = Souls.open_ ":memory:" in
+  let soul = reviewer db in
+  let shards = List.init 20 (fun n -> drop db soul.id (Printf.sprintf "Tea number %d is hot" n)) in
+  let search = Souls.json_of_string {|{"view":"search","query":"water","limit":1}|} in
+  let timer after = ignore (Unix.setitimer ITIMER_REAL { it_interval = 0.; it_value = after }) in
+  let is_armed = ref false and interrupted = ref 0 in
+  let before =
+    Sys.signal Sys.sigalrm (Signal_handle (fun _ -> if !is_armed then (is_armed := false; raise Timeout)))
+  in
+  Fun.protect
+    ~finally:(fun () ->
+      timer 0.;
+      Sys.set_signal Sys.sigalrm before)
+    (fun () ->
+      for round = 1 to 1500 do
+        (try
+           is_armed := true;
+           timer (0.00001 +. Random.float 0.0002);
+           ignore (Souls.Shard.reveal db [ List.nth shards (round mod 20) ]);
+           ignore (Souls.Trace.record_all db [ Souls.Trace.plain "Water the tea" [ (soul.id, Owner) ] ]);
+           let answer = Souls.json_to_string (Souls.Tool.call db "review_traces" search) in
+           check answer (String.starts_with ~prefix:{|{"ok":true|} answer);
+           Souls.transaction db (fun () ->
+               ignore (Souls.Shard.search db "tea");
+               Souls.transaction db (fun () -> ignore (drop db soul.id "Tea and rain")));
+           is_armed := false
+         with Timeout -> incr interrupted);
+        timer 0.;
+        (* Whatever was interrupted, the next write finds the connection as it should be. *)
+        ignore (Souls.Shard.reveal db shards)
+      done);
+  check "often enough" (!interrupted > 100);
+  Souls.close db

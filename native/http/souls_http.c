@@ -1,4 +1,5 @@
 /* One HTTP request, through libcurl. It ends when nothing arrives for a while, as in Node.js. */
+#include <pthread.h>
 #include <stdio.h>
 #include <stdlib.h>
 #include <string.h>
@@ -20,6 +21,7 @@ typedef struct {
   char *data, *etag;
   size_t size, room;
   double heard; /* when something arrived last */
+  int is_complete; /* whether the empty line after the headers came; libcurl is content without it */
 } answer;
 
 static double now(void) {
@@ -49,6 +51,7 @@ static size_t read_header(char *line, size_t one, size_t length, void *state) {
   answer *into = state;
   (void)one;
   into->heard = now();
+  into->is_complete = length > 0 && (line[0] == '\r' || line[0] == '\n');
   if (into->etag == NULL && length > 5 && strncasecmp(line, "etag:", 5) == 0) {
     const char *start = line + 5, *end = line + length;
     while (start < end && (*start == ' ' || *start == '\t')) start++;
@@ -110,22 +113,21 @@ static value wrapped(int tag, value inner) {
   CAMLreturn(outer);
 }
 
+static void prepare(void) { curl_global_init(CURL_GLOBAL_DEFAULT); }
+
 value souls_http_get(value url, value headers, value timeout) {
   CAMLparam3(url, headers, timeout);
   CAMLlocal2(result, part);
-  static int is_ready = 0;
+  static pthread_once_t once = PTHREAD_ONCE_INIT;
   struct curl_slist *list = NULL;
-  answer into = {NULL, NULL, 0, 0, 0};
+  answer into = {NULL, NULL, 0, 0, 0, 0};
   char problem[CURL_ERROR_SIZE] = "";
   char *location = NULL;
   const char *authorities = certificates();
   double patience = Double_val(timeout);
   CURLcode outcome = CURLE_OK;
   long status = 0;
-  if (!is_ready) {
-    curl_global_init(CURL_GLOBAL_DEFAULT);
-    is_ready = 1;
-  }
+  pthread_once(&once, prepare);
   CURL *curl = curl_easy_init();
   CURLM *multi = curl_multi_init();
   if (curl == NULL || multi == NULL) caml_raise_out_of_memory();
@@ -145,13 +147,15 @@ value souls_http_get(value url, value headers, value timeout) {
   curl_easy_setopt(curl, CURLOPT_HEADERFUNCTION, read_header);
   curl_easy_setopt(curl, CURLOPT_HEADERDATA, &into);
   curl_multi_add_handle(multi, curl);
-  caml_enter_blocking_section();
+  caml_enter_blocking_section_no_pending();
   int is_silent = perform(multi, &into, patience, &outcome);
   caml_leave_blocking_section();
   if (is_silent)
     result = wrapped(0, Val_none);
   else if (outcome != CURLE_OK)
     result = wrapped(1, caml_copy_string(*problem ? problem : curl_easy_strerror(outcome)));
+  else if (!into.is_complete)
+    result = wrapped(1, caml_copy_string("socket hang up"));
   else {
     curl_easy_getinfo(curl, CURLINFO_RESPONSE_CODE, &status);
     curl_easy_getinfo(curl, CURLINFO_REDIRECT_URL, &location);

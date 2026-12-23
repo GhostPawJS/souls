@@ -16,6 +16,7 @@ import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { call, isSame } from '../support/replay.ts';
 import { rows } from './database.mjs';
+import { edges } from './edges.mjs';
 
 const [candidate, reference] = process.argv.slice(2, 4).map((path) => resolve(path));
 const [seed = '1', calls = '3000'] = process.argv.slice(4);
@@ -724,9 +725,9 @@ const plans = [
 	...Object.entries(other).map((entry) => ['other', ...entry]),
 ];
 const tables = { soul: 'souls', trait: 'soul_traits', shard: 'soul_shards', trace: 'soul_traces' };
-for (let count = 0; count < Number(calls); count++) {
-	const [group, called, make] = count < 3 ? ['write', 'createSoul', write.createSoul] : pick(plans);
-	let args = make();
+for (let count = 0; count < edges.length + Number(calls); count++) {
+	const [group, called, make] = edges[count] ?? pick(plans);
+	let args = Array.isArray(make) ? make : make();
 	if (RECORD) {
 		while (args.length > 0 && args.at(-1) === undefined) args.pop();
 		args = JSON.parse(JSON.stringify(args));
@@ -739,7 +740,7 @@ for (let count = 0; count < Number(calls); count++) {
 		return { ...result, files: files() };
 	});
 	compare(`${called}(${JSON.stringify(args)})`, results);
-	recorded.push([clock, group, called, args, results[1]]);
+	recorded.push([clock, group, called, args, { ...results[1], files: undefined }]);
 	if (group !== 'read' && count % 20 === 0)
 		compare(
 			`database after ${count + 1} calls, last ${called}(${JSON.stringify(args)})`,
@@ -777,5 +778,5 @@ if (RECORD)
 rmSync(home, { recursive: true });
 if (process.env.EXPLAIN)
 	for (const [kind, count] of [...messages].sort((a, b) => b[1] - a[1])) console.log(count, kind);
-console.log(`${calls} calls (${failures} raised), ${differences} differences`);
+console.log(`${edges.length} + ${calls} calls (${failures} raised), ${differences} differences`);
 process.exitCode = differences ? 1 : 0;

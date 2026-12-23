@@ -64,6 +64,9 @@ let fields value = if is_container value then Array.to_list (entries value) else
 let get value name = if is_nullish value then undefined else get_field value name
 let has value name = is_container value && has_own value name
 
+(** Like {!has}, but also for what an object inherits, as instances do getters. *)
+let offers : t -> string -> bool = [%mel.raw "(value, name) => Object(value) === value && name in value"]
+
 (** Sets a field like an object spread does: an existing key keeps its place. *)
 let assign fields name value =
   if List.mem_assoc name fields then

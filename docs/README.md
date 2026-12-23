@@ -20,21 +20,20 @@ block; reads do not evolve the stored identity.
 
 ## Boundaries
 
-- `src/read.ts` and `src/write.ts` expose queries and mutations implemented in
-  `souls/`, `traits/`, `shards/`, and `levels/`.
-- `src/with_transaction.ts` coordinates transactional mutations, including
-  nested operations on a connection.
-- `src/tools/` wraps domain operations with JSON Schema definitions and
-  structured success, no-op, clarification, and error results.
-- `src/skills/` contains named Markdown procedures; `src/soul.ts` provides
-  the built-in Mentor identity and prompt rendering.
-- `src/ether/` maintains a separate template catalog. Sources are registered,
+- The engine is written once in OCaml, in `core/`, and built twice: natively for
+  the binary and the OCaml library, with Melange for the npm package. `native/`
+  and `js/` hold the few modules that differ between the two platforms.
+- `core/soul.ml`, `trait.ml`, `shard.ml`, `trace.ml`, `level.ml` and the modules
+  next to them implement queries and mutations; `core/nesting.ml` coordinates
+  transactions, including nested operations on a connection.
+- `core/tool.ml`, `tools.ml` and the `*_tools.ml` modules wrap domain operations
+  with JSON Schema definitions and structured success, no-op, clarification, and
+  error results.
+- `core/guides.ml` contains named Markdown procedures.
+- `core/ether*.ml` maintains a separate template catalog. Sources are registered,
   fetched with ETag support, parsed, and refreshed transactionally. Search
   results can be manifested into souls in the identity database. Only catalog
   fetching uses the network; HTTP transports load when fetching starts.
-- The internal `src/ether/open_ether.ts` helper initializes catalog tables,
-  sets a five-second busy timeout, and enables WAL for file-backed databases.
-  It is not exported from the package entry point.
 - `src/demo/` implements the browser demonstration and its catalog snapshot;
   the snapshot is not embedded in the library entry point.
 

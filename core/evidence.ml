@@ -224,7 +224,7 @@ let velocity db soul_id ~now =
   let window = 14. *. Calendar.day_ms in
   let count from until =
     Shard.count_of db
-      "SELECT COUNT(*) AS count FROM soul_shards ss JOIN shard_souls sr ON sr.shard_id = ss.id WHERE sr.soul_id = ? AND ss.created_at >= ? AND ss.created_at < ?"
+      "SELECT COUNT(*) AS count FROM shard_souls sr CROSS JOIN soul_shards ss ON ss.id = sr.shard_id WHERE sr.soul_id = ? AND ss.created_at >= ? AND ss.created_at < ?"
       [ Db.of_int soul_id; Db.of_real from; Db.of_real until ]
   in
   let recent = count (now -. window) now in
@@ -347,12 +347,18 @@ let report db soul_id options ~now =
         shards;
   }
 
-let behind report (shard : Shard.t) = Option.value (List.assoc_opt shard.id report.backing) ~default:[]
+(** Which traces a shard has behind it; to be applied to the report once for all shards. *)
+let behind report =
+  let known = Tbl.create () in
+  List.iter (fun (id, traces) -> Tbl.set known id traces) report.backing;
+  fun (shard : Shard.t) -> Option.value (Tbl.find known shard.id) ~default:[]
+
 let shown options members = Slice.take (Slice.whole (Num.max 0. options.shown_members)) members
 
 (* {1 Markdown} *)
 
 let markdown report options =
+  let behind = behind report in
   let percent value digits = Num.fixed (value *. 100.) digits ^ "%" in
   let section title = function [] -> [] | lines -> (("## " ^ title) :: "" :: lines) @ [ "" ] in
   let cluster index cluster =
@@ -379,13 +385,13 @@ let markdown report options =
           in
           [ "*Also attributed to: " ^ Text.concat ", " (List.map soul shared) ^ "*" ])
     @ [ "" ]
-    @ List.concat_map
+    @ Slice.concat_map
         (fun (shard : Shard.t) ->
           ("- " ^ shard.content ^ " *(" ^ shard.source ^ ")*")
           :: List.map
                (fun (id, state) ->
                  "  backs: trace #" ^ Num.show id ^ " (" ^ Trace.state_name state ^ ")")
-               (behind report shard))
+               (behind shard))
         shown
     @ (if remaining > 0 then [ "+" ^ string_of_int remaining ^ " more" ] else [])
     @ [ "" ]
@@ -414,7 +420,7 @@ let markdown report options =
        else
          ("## Evidence Clusters (" ^ string_of_int (List.length clusters) ^ ")")
          :: ""
-         :: List.concat (List.mapi cluster clusters))
+         :: Slice.concat_map Fun.id (List.mapi cluster clusters))
     @ section "Trait Signals"
         (if report.signals = [] then []
          else

@@ -27,3 +27,13 @@ let window ~offset ~limit list =
 
 (** The order of [(a, b) => b - a]. *)
 let descending (a : float) (b : float) = if a > b then -1 else if a < b then 1 else 0
+
+(** Like [List.concat_map], whose JavaScript overflows the stack on long lists. *)
+let concat_map make list =
+  List.rev (List.fold_left (fun result item -> List.rev_append (make item) result) [] list)
+
+(** Every item once, where it came first. *)
+let distinct list =
+  let known = Tbl.create () in
+  List.iter (fun item -> Tbl.set known item ()) list;
+  Tbl.keys known

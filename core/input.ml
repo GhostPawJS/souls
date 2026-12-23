@@ -65,7 +65,7 @@ let evidence input : Refine.evidence =
 
 (* Naming a field clears it even when its value is missing. *)
 let clearable name input =
-  if Json.has input name then Refine.Set (text name input) else Refine.Keep
+  if Json.offers input name then Refine.Set (text name input) else Refine.Keep
 
 let changes input : Refine.changes =
   {
@@ -225,12 +225,12 @@ let revision input : Trace_change.revision =
     reason = the_text "reason" input;
   }
 
-let traces input : Trace_list.options =
+let traces ?(has_state = true) input : Trace_list.options =
   {
     context = context input;
     soul_id = int "soulId" input;
     role = field "role" role input;
-    state = field "state" (fun name -> Trace.state (Json.to_text name)) input;
+    state = (if has_state then field "state" (fun name -> Trace.state (Json.to_text name)) input else None);
     tag = text "tag" input;
     tag_prefix = text "tagPrefix" input;
     tags = texts "tags" input;
@@ -266,9 +266,10 @@ let within input =
         Num.of_text digits *. if is "d" then 86400000. else 3600000.)
     input
 
-(** What asks for due traces; complains about the present and the page before the window. *)
+(** What asks for due traces, which are always open; complains about the present and the page before
+    the window. *)
 let due input =
-  let options = traces input in
+  let options = traces input ~has_state:false in
   ignore (Moment.now options.context);
   Trace_list.check_bounds (Option.value options.limit ~default:0.) options.offset;
   (options, within input)

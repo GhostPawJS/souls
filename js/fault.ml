@@ -71,6 +71,7 @@ let is_ether_error : 'a. 'a -> bool = [%mel.raw "value => value instanceof Ether
 let throw_new : constructor -> string -> 'a = [%mel.raw "(type, message) => { throw new type(message); }"]
 let throw : 'a -> 'b = [%mel.raw "error => { throw error; }"]
 let generic : constructor = [%mel.raw "Error"]
+let range_error : constructor = [%mel.raw "RangeError"]
 
 let raise_ code message =
   throw_new
@@ -87,6 +88,7 @@ let raise_ code message =
     message
 
 let other message = throw_new generic message
+let range message = throw_new range_error message
 
 (** Raises a caught error again as the very same JavaScript value.
 
@@ -118,6 +120,7 @@ let code = function
 (* The low byte is the primary code: 1 a refused statement, 5 busy, 6 locked, 19 a constraint. *)
 let storage_of : Js.Exn.t -> int = [%mel.raw "error => error?.errcode & 255"]
 let storage = function Js.Exn.Error error -> storage_of error | _ -> 0
+let is_foreign _ = false
 let is_busy error = match storage error with 5 | 6 -> true | _ -> false
 
 let message_of : Js.Exn.t -> string =

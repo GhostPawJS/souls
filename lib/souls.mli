@@ -6,7 +6,7 @@
       Souls.with_open "souls.db" (fun db ->
           let soul =
             Souls.Soul.create db ~name:"Reviewer" ~essence:"Reads intent before details."
-              ~description:"Reviews code"
+              ~description:"Reviews code" ()
           in
           let { Souls.Shard.shard; _ } =
             Souls.Shard.drop db ~source:"chat" ~soul_ids:[ soul.id ] "Asked why before suggesting how"
@@ -19,7 +19,8 @@
 
     The same engine is behind the [ghostpaw-souls] command line and npm package, and all of them may
     use a database at the same time. Times are milliseconds since 1970; [now] defaults to the clock.
-    Every function may raise the exceptions below. *)
+    Every function may raise the exceptions below. An exception from a signal handler, such as a
+    timeout, undoes the write it interrupts and leaves the connection as usable as before. *)
 
 (** {1 Databases} *)
 

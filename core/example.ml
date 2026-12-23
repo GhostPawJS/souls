@@ -64,7 +64,7 @@ let rec of_schema ?action (schema : Json_schema.t) ~name =
 (** An input that the named tool accepts for the action of [input]. *)
 let input schema ~name input =
   let given = Json.get input "action" in
-  match if Json.is_truthy given then Some (Json.display given) else None with
+  match if Json.is_truthy given then Some (if Json.is_text given then Json.to_text given else "") else None with
   | (None | Some "record") when name = "trace_soul" ->
       Json.parse {|{"action":"record","text":"Review the draft","souls":[{"soul":1,"role":"owner"}]}|}
   | action -> of_schema schema ~name ?action

@@ -157,3 +157,33 @@ test('custom result error predicate overrides default and null arguments are inv
 	const invalid = JSON.parse(JSON.stringify(await call(null)));
 	assert.match(invalid.result.content[0].text, /expected object/);
 });
+
+test('an empty list of types, values or branches in a schema allows nothing', async () => {
+	const cases = [
+		[{ enum: [] }, '$.a: expected one of []'],
+		[{ oneOf: [] }, '$.a: expected '],
+		[{ type: [] }, '$.a: expected '],
+	] as const;
+	for (const [a, message] of cases) {
+		const server = createMcpServer({
+			name: 'test',
+			version: '1',
+			tools: [
+				{
+					name: 'strict',
+					description: 'Strict',
+					inputSchema: { type: 'object', properties: { a } } as never,
+					handler: () => 'called',
+				},
+			],
+			context: () => 1,
+		});
+		const reply = await server.handleMessage({
+			jsonrpc: '2.0',
+			id: 1,
+			method: 'tools/call',
+			params: { name: 'strict', arguments: { a: 1 }, _meta: meta },
+		});
+		assert.ok(JSON.stringify(reply).includes(message), JSON.stringify(reply));
+	}
+});

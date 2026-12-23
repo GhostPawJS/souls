@@ -43,15 +43,17 @@ jobs:
           fi
           echo "Version verified: $PKG"
 
+      - uses: ./.github/actions/ocaml
+        with:
+          hunt: "true"
+
+      # For the network driver of the OCaml library; nothing else needs it.
+      - run: sudo apt-get install --yes libcurl4-openssl-dev
+
       - run: npm ci
 
       - name: Full quality gate
         run: npm run check
-        env:
-          RATCHET_BASE: ${{ github.sha }}
-
-      - name: Zero runtime dependencies
-        run: npm run check:deps
 
       # npm trusted publishing (OIDC): no token, provenance attached automatically.
       - name: Publish to npm

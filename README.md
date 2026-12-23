@@ -281,24 +281,19 @@ Set `GHOSTPAW_VERIFY=attestation` for attestation verification in `install.sh`.
 Binaries are unsigned; macOS binaries carry an ad-hoc signature. For a browser
 download on macOS, remove quarantine with
 `xattr -d com.apple.quarantine /path/to/ghostpaw-souls`.
-Linux binaries require glibc 2.28+; use npx on Alpine.
+Linux binaries after 0.6.3 are fully static and run on any distribution, Alpine
+included; up to 0.6.3 they need glibc 2.28+. For a `TZ` other than UTC they need
+the zone files of the system (`apk add tzdata`, `apt-get install tzdata`). macOS
+binaries link only the system library and need macOS 13 or later.
 See the [binary build workflow](.github/workflows/release-binaries.yml).
 
-Sizes for 0.4.0 (Node 26.12.1 inside each binary):
+The Linux and macOS binaries are native code with SQLite built in, about 4 MB
+each. The Windows binary embeds Node.js and is about 105 MB.
 
-| Target | Archive | Binary |
-|---|---|---|
-| linux-x64 | 41.7 MB tar.gz | 117.4 MB |
-| linux-arm64 | 41.1 MB tar.gz | 115.1 MB |
-| darwin-arm64 | 44.8 MB tar.gz | 146.7 MB |
-| darwin-x64 | 46.4 MB tar.gz | 149.5 MB |
-| windows-x64 | 38.4 MB zip | 105.6 MB |
-
-The npm package is 930 KB unpacked and needs Node 24+. Every release is
+The npm package is about 1.1 MB unpacked and needs Node 24+. Every release is
 installed and run on ubuntu-24.04, macos-15 and windows-2025 by the
 [install check](.github/workflows/install-check.yml).
 
-Release install checks run on ubuntu-24.04, macos-15 and windows-2025.
 ### npx / npm (for npm-based environments)
 
 The [npm package](https://www.npmjs.com/package/@ghostpaw/souls) requires Node 24+:
@@ -319,6 +314,31 @@ import { initSoulsTables, read, write } from '@ghostpaw/souls';
 ```
 
 See [Quick Start](#quick-start) for library usage.
+
+### OCaml library
+
+The engine itself is an OCaml library with SQLite built in. It works on the same
+files as the command line and the npm package. Pin the repository with opam, or
+vendor it into a dune workspace, and use the library `ghostpaw-souls`:
+
+```ocaml
+let () =
+  Souls.with_open "souls.db" (fun db ->
+      let soul =
+        Souls.Soul.create db ~name:"Reviewer" ~essence:"Reads intent before details."
+          ~description:"Reviews code" ()
+      in
+      let { Souls.Shard.shard; _ } =
+        Souls.Shard.drop db ~source:"chat" ~soul_ids:[ soul.id ] "Asked why before suggesting how"
+      in
+      ignore
+        (Souls.Refinement.add_trait db soul.id ~evidence:[ shard.id ] ~principle:"Ask why first"
+           ~provenance:"Several reviews");
+      print_endline (Souls.Soul.render db soul.id))
+```
+
+`lib/souls.mli` documents every function. Only `ghostpaw-souls.http`, which
+refreshes the ether catalog, needs libcurl.
 
 ## Quick Start
 
@@ -496,6 +516,17 @@ observation:
 | Brand voice | brand identity | voice guidelines |
 | Educational tutor | teaching style | pedagogical principles |
 | Code review | reviewer style | team preferences |
+
+## Performance
+
+@@PERF@@
+
+## Development
+
+The engine is OCaml, so building needs [opam](https://opam.ocaml.org) with OCaml
+5.4 besides Node. [AGENTS.md](AGENTS.md) names the packages and explains the
+layout. `npm run check` is the single gate: both builds, types, lint, all tests,
+zero dependencies, generated files, size, API, consumer install and startup.
 
 ## Demo
 

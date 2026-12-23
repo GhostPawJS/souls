@@ -55,6 +55,9 @@ let get value name =
 
 let has value name = match value with Record fields -> List.mem_assoc name fields | _ -> false
 
+(** The same here; in JavaScript also what an object inherits. *)
+let offers = has
+
 (** Sets a field like an object spread does: an existing key keeps its place. *)
 let assign fields name value =
   if List.mem_assoc name fields then

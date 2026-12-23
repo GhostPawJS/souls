@@ -26,16 +26,13 @@ test('the library answers as 0.6.3 did', () => {
 		process.chdir(home);
 		for (const [clock, group, name, args, answer] of entries) {
 			Date.now = () => clock;
-			// Files show again in what later calls say about them.
-			const { files: _files, ...expected } = answer as { files?: unknown };
 			const got = json(call(souls, db, group, name, args));
-			const isBlank = !(args[0] as { query?: string })?.query?.trim();
+			const isBlank = !String((args[0] as { query?: unknown })?.query ?? '').trim();
 			// 0.6.3 sometimes says how it would have searched for nothing, and sometimes does not.
 			const told = isBlank ? got.value?.data?.mode : undefined;
 			if (told) got.value.data.mode = 'substring';
 			if (isBlank && name === 'searchTraces' && got.value) got.value.mode = 'substring';
-			if (!isSame(got, expected))
-				assert.deepEqual(got, expected, `${name}(${JSON.stringify(args)})`);
+			if (!isSame(got, answer)) assert.deepEqual(got, answer, `${name}(${JSON.stringify(args)})`);
 		}
 		assert.deepEqual(json(rows(db)), stored);
 	} finally {

@@ -47,6 +47,22 @@ test('garbage collection between calls changes no answer and lets forgotten conn
 	db.close();
 });
 
+test('fields may be getters of an instance', () => {
+	const db = memory();
+	class Change {
+		get slug() {
+			return 'fox';
+		}
+		get externalId() {
+			return 'x-1';
+		}
+	}
+	write.updateSoul(db, 1, new Change());
+	const { slug, externalId } = read.getSoul(db, 1) ?? {};
+	assert.deepEqual([slug, externalId], ['fox', 'x-1']);
+	db.close();
+});
+
 test('null and NaN are refused with the reason, not taken for something left out', () => {
 	const db = memory();
 	const refused = (call: () => unknown, message: RegExp) =>

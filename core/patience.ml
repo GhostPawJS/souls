@@ -16,9 +16,7 @@ let run exec { timeout; is_quiet } act =
   let deadline = Clock.now () +. timeout in
   let rec attempt ~announced =
     match act () with
-    | result ->
-        set exec timeout;
-        result
+    | result -> result
     | exception error when Fault.is_busy error && Clock.now () < deadline ->
         if not announced then (
           if not is_quiet then
@@ -26,9 +24,14 @@ let run exec { timeout; is_quiet } act =
           set exec (Num.min glance timeout));
         Clock.pause ();
         attempt ~announced:true
-    | exception error ->
-        set exec timeout;
-        Fault.rethrow error
   in
-  set exec 0.;
-  attempt ~announced:false
+  match
+    set exec 0.;
+    attempt ~announced:false
+  with
+  | result ->
+      set exec timeout;
+      result
+  | exception error ->
+      set exec timeout;
+      Fault.rethrow error

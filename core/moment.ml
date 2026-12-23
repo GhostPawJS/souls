@@ -202,11 +202,7 @@ let rec resolve value ~field context =
     | _, Instant time -> time
     | zone, Day date ->
         if field <> "dueAt" then Calendar.of_wall zone (Calendar.midnight date)
-        else
-          let next = Calendar.midnight date +. Calendar.day_ms in
-          if date.year = 9999 && date.month = 12 && date.day = 31 then
-            Fault.other "Invalid time value"
-          else Calendar.of_wall zone next -. 1.
+        else Calendar.of_wall zone (Calendar.midnight date +. Calendar.day_ms) -. 1.
 
 and present ?unless context =
   match context.now with

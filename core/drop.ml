@@ -100,10 +100,6 @@ let one ?inserted_at db input options =
         is_duplicate = not is_new;
       })
 
-let rec distinct = function
-  | [] -> []
-  | first :: rest -> first :: distinct (List.filter (fun other -> other <> first) rest)
-
 (** Drops all or none, and looks at each soul once. *)
 let many db inputs (options : Readiness.options) =
   Db.transaction db (fun () ->
@@ -114,5 +110,5 @@ let many db inputs (options : Readiness.options) =
             { shard; triggers = []; is_duplicate = not is_new })
           inputs
       in
-      let soul_ids = distinct (List.concat_map (fun input -> input.soul_ids) inputs) in
+      let soul_ids = Slice.distinct (Slice.concat_map (fun input -> input.soul_ids) inputs) in
       (results, triggers db soul_ids options ~now:(time options.now)))

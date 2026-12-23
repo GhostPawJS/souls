@@ -103,7 +103,7 @@ let remove_source db id =
   ignore (demand_source db id);
   Db.run db "DELETE FROM ether_entries WHERE source_id = ?" [ Db.of_text id ];
   Db.run db "DELETE FROM ether_sources WHERE id = ?" [ Db.of_text id ];
-  try rebuild_search db with _ -> ()
+  try rebuild_search db with error when not (Fault.is_foreign error) -> ()
 
 (* {1 Entries} *)
 
@@ -193,7 +193,7 @@ let search ?source_id ?category ?(limit = 50.) db query =
         "fts.rank" [ Db.of_text query ]
     with
     | found -> found
-    | exception _ ->
+    | exception error when not (Fault.is_foreign error) ->
         let like = Db.of_text ("%" ^ query ^ "%") in
         run
           "0 AS rank FROM ether_entries e WHERE (e.name LIKE ? OR e.description LIKE ? OR e.content LIKE ?)"

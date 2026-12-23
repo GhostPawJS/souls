@@ -147,7 +147,7 @@ let of_exn ?summary ?(next = []) ?recovery error =
     advice for wrong input, [recovery] all advice. *)
 let guard ?recovery ?(invalid = recovery) schema ~name ~failed run db input =
   match Json_schema.validate schema input with
-  | [] -> ( try run db input with error -> of_exn ~summary:failed ?recovery error)
+  | [] -> ( try run db input with error when not (Fault.is_foreign error) -> of_exn ~summary:failed ?recovery error)
   | problems ->
       let message = Text.concat "; " problems in
       let recovery =

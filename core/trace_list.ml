@@ -82,7 +82,7 @@ let conditions ?due_by options ~has_merges =
         ( "EXISTS (SELECT 1 FROM soul_trace_souls l WHERE "
           ^ Text.concat " AND " ("l.trace_id=t.id" :: List.map fst clauses)
           ^ " LIMIT 1)",
-          List.concat_map snd clauses );
+          Slice.concat_map snd clauses );
       ]
   in
   let is_starred = Option.fold options.tag ~none:false ~some:(fun tag -> Text.ends_with tag "*") in
@@ -119,7 +119,7 @@ let where = function
   | [] -> ""
   | conditions -> " WHERE " ^ Text.concat " AND " (List.map fst conditions)
 
-let params conditions = List.concat_map snd conditions
+let params conditions = Slice.concat_map snd conditions
 let from conditions = " FROM soul_traces t" ^ where conditions
 
 (* {1 Lists} *)
@@ -161,7 +161,7 @@ let due db ?(within = default_within) options =
   if not (Num.is_finite within && within >= 0.) then
     Fault.raise_ Validation "within must be non-negative";
   let due_by = Num.trunc (now +. within) in
-  if not (Calendar.is_time due_by) then Fault.other "Invalid time value";
+  if not (Calendar.is_time due_by) then Fault.range "Invalid time value";
   if (Calendar.of_time due_by).year > 9999 then Moment.fail "dueBefore";
   Moment.check_zone options.context ~field:"dueBefore";
   if not (Schema.has_traces db) then empty
@@ -246,7 +246,9 @@ let search db query options =
     in
     (* Without an index, or without words in the query, look for the text itself. *)
     if Text.words query <> [] && Schema.has db "soul_traces_fts" then
-      match run ~by_words:true with found -> found | exception _ -> run ~by_words:false
+      match run ~by_words:true with
+      | found -> found
+      | exception error when not (Fault.is_foreign error) -> run ~by_words:false
     else run ~by_words:false
 
 (** What a prompt says about the open traces of a soul. *)

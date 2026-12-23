@@ -21,10 +21,13 @@ export function call(api: unknown, db: unknown, group: string, name: string, arg
 	};
 	try {
 		const copies = args.map((arg) => structuredClone(arg));
-		const run = (group === 'other' || group === 'read' ? read : groups[group])?.[name] as (
-			...args: unknown[]
-		) => { warnings?: unknown };
-		const value = group === 'other' ? run(...copies) : run(db, ...copies);
+		// Some functions have nothing to do with a database.
+		const isPure = ['other', 'helpers', 'ether'].includes(group);
+		const home = { read, other: read, helpers: groups.tools }[group] ?? groups[group];
+		const run = (home as Record<string, unknown>)[name] as (...args: unknown[]) => {
+			warnings?: unknown;
+		};
+		const value = isPure ? run(...copies) : run(db, ...copies);
 		return { value: plain(value), warnings: value?.warnings };
 	} catch (thrown) {
 		const error = thrown as { name?: string; code?: string; exitCode?: number } | undefined;

@@ -7,7 +7,7 @@ let is_given value = not (Json.is_undefined value)
 let numbers values =
   Json.list
     (fun part -> Json.number (Num.of_text part))
-    (List.concat_map (fun value -> Text.split_on "," (text_of value)) (Json.items values))
+    (Slice.concat_map (fun value -> Text.split_on "," (text_of value)) (Json.items values))
 
 let roles = [ "owner"; "counterpart"; "subject"; "0"; "1"; "2" ]
 

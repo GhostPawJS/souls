@@ -159,7 +159,7 @@ let matching ?query options ~now =
     ^ (match conditions with
       | [] -> "1 = 1"
       | _ -> Text.concat " AND " (List.map fst conditions)),
-    List.concat_map snd conditions )
+    Slice.concat_map snd conditions )
 
 let is_empty_query = function Some query -> Text.is_blank query | None -> false
 
@@ -193,9 +193,11 @@ let page ?query db options ~now =
 
 (* {1 Counts} *)
 
+(* Those of one soul start there, as the pending shards of all others may be many more. *)
+
 let pending_count db soul_id =
   count_of db
-    "SELECT COUNT(*) AS count FROM soul_shards ss JOIN shard_souls sr ON sr.shard_id = ss.id WHERE sr.soul_id = ? AND ss.withdrawn_at IS NULL AND ss.status = 'pending' AND ss.sealed = 0"
+    "SELECT COUNT(*) AS count FROM shard_souls sr CROSS JOIN soul_shards ss ON ss.id = sr.shard_id WHERE sr.soul_id = ? AND ss.withdrawn_at IS NULL AND ss.status = 'pending' AND ss.sealed = 0"
     [ Db.of_int soul_id ]
 
 let c_name = Db.col 0 "name"
@@ -206,7 +208,7 @@ let by_source ?soul_id db =
   match soul_id with
   | Some id ->
       Db.all db
-        "SELECT ss.source AS name, COUNT(*) AS count FROM soul_shards ss JOIN shard_souls sr ON sr.shard_id = ss.id WHERE sr.soul_id = ? AND ss.withdrawn_at IS NULL AND ss.status = 'pending' GROUP BY ss.source ORDER BY count DESC"
+        "SELECT ss.source AS name, COUNT(*) AS count FROM shard_souls sr CROSS JOIN soul_shards ss ON ss.id = sr.shard_id WHERE sr.soul_id = ? AND ss.withdrawn_at IS NULL AND ss.status = 'pending' GROUP BY ss.source ORDER BY count DESC"
         [ Db.of_int id ] named_count
   | None ->
       Db.all db
@@ -217,7 +219,7 @@ let by_tag ?soul_id db =
   match soul_id with
   | Some id ->
       Db.all db
-        "SELECT st.tag AS name, COUNT(DISTINCT st.shard_id) AS count FROM shard_tags st JOIN shard_souls sr ON sr.shard_id = st.shard_id JOIN soul_shards ss ON ss.id = st.shard_id WHERE sr.soul_id = ? AND ss.withdrawn_at IS NULL AND ss.status = 'pending' GROUP BY st.tag ORDER BY count DESC"
+        "SELECT st.tag AS name, COUNT(DISTINCT st.shard_id) AS count FROM shard_souls sr CROSS JOIN soul_shards ss ON ss.id = sr.shard_id CROSS JOIN shard_tags st ON st.shard_id = ss.id WHERE sr.soul_id = ? AND ss.withdrawn_at IS NULL AND ss.status = 'pending' GROUP BY st.tag ORDER BY count DESC"
         [ Db.of_int id ] named_count
   | None ->
       Db.all db
@@ -236,12 +238,7 @@ let by_soul db =
 let normalize_tag tag = Text.trim (Text.lowercase tag)
 
 let normalize_tags tags =
-  List.rev
-    (List.fold_left
-       (fun known tag ->
-         let tag = normalize_tag tag in
-         if tag = "" || List.mem tag known then known else tag :: known)
-       [] tags)
+  Slice.distinct (List.filter (fun tag -> tag <> "") (List.map normalize_tag tags))
 
 (** Counts for a trait from now on. *)
 let cite db id ~trait_id ~now =

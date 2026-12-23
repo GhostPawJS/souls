@@ -5,8 +5,28 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- An OCaml library, `ghostpaw-souls`, with the module `Souls`.
+
+### Changed
+
+- The engine is written in OCaml. The npm package is transpiled from it and keeps its API, types, `node:sqlite` storage and zero runtime dependencies. Commands, output, MCP replies, the schema and stored data are unchanged.
+- The Linux and macOS binaries are native executables of about 4 MB with SQLite built in. Linux binaries are static and also run on Alpine and other musl systems; they take time zones from the `tzdata` of the system and warn when it is missing. The Windows binary still embeds Node.js.
+- Dropping shards, readiness checks, soul profiles and trace statistics no longer slow down with the square of the number of pending shards.
+- The cost of a drop, a readiness check and the shard counts of a soul depends on the shards of that soul, no longer on those of all souls.
+- Bundle sizes grow by a third to a half.
+- Refreshing the ether catalog inside a transaction of the caller nests in it instead of failing.
+- Building from source needs opam with OCaml 5.4, dune and Melange.
+
 ### Fixed
 
+- Pages of traces with an offset no longer repeat rows for traces with several matching links.
+- A blank trace search always reports the mode `substring`.
+- A catalog source that is JSON `null` raises `EtherParseError` instead of a `TypeError`.
+- `read.diffSoul` treats a `null` marker like a missing one.
+- The command line survives a closed stderr.
+- The MCP server opens the database again after a failed attempt.
 - Restored the browser demo build by excluding Node.js crypto and filesystem imports.
 
 ## [0.6.3] - 2026-11-13

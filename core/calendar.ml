@@ -41,7 +41,7 @@ let pad width number =
 
 (** JavaScript's [toISOString]. *)
 let to_iso time =
-  if not (is_time time) then Fault.other "Invalid time value"
+  if not (is_time time) then Fault.range "Invalid time value"
   else
     let { year; month; day } = of_time time in
     let rest = int_of_float (time -. Num.unfused (floor (time /. day_ms) *. day_ms)) in
@@ -66,8 +66,9 @@ let of_wall zone wall =
     if left = 0 then time
     else
       let shown = (floor (time /. 1000.) *. 1000.) +. Zone.offset zone time in
-      (* Clocks have never been set by years of three digits. *)
-      if (of_time shown).year < 1000 then time
+      let { year; _ } = of_time shown in
+      (* Zones have only ever counted for years of four digits. *)
+      if year < 1000 || year > 9999 then time
       else
         let correction = wall -. (shown +. Float.rem wall 1000.) in
         if correction = 0. then time else correct (left - 1) (time +. correction)

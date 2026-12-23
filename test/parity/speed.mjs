@@ -1,10 +1,14 @@
-// Times the hot paths of an npm build and a reference build side by side, call by call in turns, so
-// that both see the same machine. CPU time leaves out what other programs take.
+// Times the hot paths of the native program, an npm build and a reference build side by side, call by
+// call in turns, so that all see the same machine. CPU time leaves out what other programs take.
 //   node test/parity/speed.mjs <candidate dist> <reference dist> [shards] [rounds] [name filter]
-import { copyFileSync, mkdtempSync, rmSync } from 'node:fs';
+// SEED=<file> keeps the database for the next run. SKIP=<regular expression> leaves out operations:
+// in 0.6.3 a drop, readiness and maintenance take minutes with 10,000 shards.
+import { spawn } from 'node:child_process';
+import { copyFileSync, existsSync, mkdtempSync, rmSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
 import { performance } from 'node:perf_hooks';
+import { createInterface } from 'node:readline';
 import { DatabaseSync } from 'node:sqlite';
 import { pathToFileURL } from 'node:url';
 import { createServer, hotPaths } from '../../scripts/guard/config.mjs';
@@ -66,7 +70,7 @@ async function seed(path) {
 	db.close();
 }
 
-async function open(directory, path) {
+async function node(directory, path) {
 	const [api, mcp] = [await load(directory, 'index.js'), await load(directory, 'mcp.js')];
 	const { read, write } = api;
 	const db = new DatabaseSync(path);
@@ -100,7 +104,7 @@ async function open(directory, path) {
 		crystallizationReadiness: () => read.crystallizationReadiness(db),
 		getTrace: () => read.getTrace(db, 7),
 		'listTraces, first page': () => read.listTraces(db, { limit: 20 }),
-		'searchTraces, first page': () => read.searchTraces(db, 'solar', { limit: 20 }),
+		'searchTraces, first page': () => read.searchTraces(db, { query: 'solar', limit: 20 }),
 		dueTraces: () => read.dueTraces(db),
 		traceStats: () => read.traceStats(db),
 		'new connection, 1 search': calls(1, search),
@@ -118,12 +122,20 @@ async function open(directory, path) {
 		citeShard: (i) => write.citeShard(db, 100 + i, 1),
 		recordTrace: (i) =>
 			write.recordTrace(db, { text: `Call ${i}`, souls: [{ soulId: 2, role: 'owner' }] }),
-		reviseTrace: (i) => write.reviseTrace(db, 11, { text: `Revised ${i}` }),
+		'recordTraceBatch, 200': (i) =>
+			write.recordTraceBatch(
+				db,
+				Array.from({ length: 200 }, (_, k) => ({
+					text: `Batch ${i} item ${k}`,
+					souls: [{ soulId: 2, role: 'owner' }],
+				})),
+			),
+		reviseTrace: (i) => write.reviseTrace(db, 11, { text: `Revised ${i}`, reason: 'moved' }),
 		fadeExhaustedShards: () => write.fadeExhaustedShards(db),
-		'dropShards, 500': (i) =>
+		'dropShards, 100': (i) =>
 			write.dropShards(
 				db,
-				Array.from({ length: 500 }, (_, k) => ({
+				Array.from({ length: 100 }, (_, k) => ({
 					content: `Batch ${i} holds item ${k} for Aya`,
 					source: 'chat',
 					soulIds: [4],
@@ -146,18 +158,42 @@ async function open(directory, path) {
 	};
 }
 
+function native(path) {
+	const program = new URL('../../_build/default/test/speed.exe', import.meta.url).pathname;
+	const child = spawn(program, [path], { stdio: ['pipe', 'pipe', 'inherit'] });
+	const lines = createInterface({ input: child.stdout })[Symbol.asyncIterator]();
+	return {
+		async time(name, i) {
+			child.stdin.write(`${name} ${i}\n`);
+			const { value, done } = await lines.next();
+			if (done) throw new Error(`native ${name} failed`);
+			return value.split(' ').map(Number);
+		},
+		close: () => child.stdin.end(),
+	};
+}
+
 const median = (samples) => samples.sort((a, b) => a - b)[samples.length >> 1];
 const round = (value) => Number(value.toPrecision(3));
 // Row by row, so that a run that is cut off has not been for nothing.
 const print = (name, cells) =>
 	console.log(name.padEnd(28) + cells.map((cell) => String(cell).padStart(12)).join(''));
 try {
-	const [ours, theirs] = ['npm', 'reference'].map((name) => join(folder, `${name}.db`));
-	await seed(ours);
-	copyFileSync(ours, theirs);
-	const sides = [await open(candidate, ours), await open(reference, theirs)];
-	print('CPU ms', ['reference', 'npm', 'npm saves', 'npm ×', 'wall ref / npm', 'samples']);
-	for (const name of sides[0].names.filter((name) => name.includes(filter))) {
+	const paths = ['native', 'npm', 'reference'].map((name) => join(folder, `${name}.db`));
+	const { SEED, SKIP } = process.env;
+	if (SEED && existsSync(SEED)) copyFileSync(SEED, paths[0]);
+	else await seed(paths[0]);
+	if (SEED && !existsSync(SEED)) copyFileSync(paths[0], SEED);
+	for (const path of paths.slice(1)) copyFileSync(paths[0], path);
+	const sides = [
+		native(paths[0]),
+		await node(candidate, paths[1]),
+		await node(reference, paths[2]),
+	];
+	print('CPU ms', ['reference', 'npm', 'native', 'npm saves', 'native saves', 'npm ×', 'native ×']);
+	for (const name of sides[1].names.filter(
+		(name) => name.includes(filter) && !(SKIP && new RegExp(SKIP).test(name)),
+	)) {
 		const samples = sides.map(() => ({ cpu: [], wall: [] }));
 		const start = performance.now();
 		try {
@@ -177,15 +213,15 @@ try {
 			print(name, [String(error).slice(0, 80)]);
 			continue;
 		}
-		const [b, c] = samples.map(({ cpu }) => median(cpu));
-		const [wallB, wallC] = samples.map(({ wall }) => median(wall));
+		const [a, b, c] = samples.map(({ cpu }) => median(cpu));
+		const saved = (time) => `${(100 * (1 - time / c)).toFixed(1)}%`;
 		print(name, [
-			round(c),
-			round(b),
-			`${(100 * (1 - b / c)).toFixed(1)}%`,
+			...[c, b, a].map(round),
+			saved(b),
+			saved(a),
 			round(c / b),
-			`${round(wallC)} / ${round(wallB)}`,
-			samples[0].cpu.length,
+			round(c / a),
+			`(${samples[0].cpu.length} samples)`,
 		]);
 	}
 	for (const side of sides) side.close();

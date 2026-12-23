@@ -118,20 +118,22 @@ let matches input = function
 
 (** Problems in document order; the empty list means valid. *)
 let rec validate ?(path = "$") schema input =
-  if not (List.is_empty schema.types || List.exists (matches input) schema.types) then
+  (* A list of choices that is there but empty allows nothing. *)
+  let fails name holds choices =
+    Json.is_truthy (Json.get schema.json name) && not (List.exists holds choices)
+  in
+  if fails "type" (matches input) schema.types then
     [ path ^ ": expected " ^ Text.concat "," schema.types ]
   else
     let enum =
-      let is_known () =
-        let printed = Json.print input in
-        List.exists (fun value -> Json.print value = printed) schema.enum
-      in
-      if List.is_empty schema.enum || is_known () then []
-      else [ path ^ ": expected one of " ^ Json.print (Json.list Fun.id schema.enum) ]
+      let printed = lazy (Json.print input) in
+      if fails "enum" (fun value -> Json.print value = Lazy.force printed) schema.enum then
+        [ path ^ ": expected one of " ^ Json.print (Json.list Fun.id schema.enum) ]
+      else []
     in
     let branches =
       let fits branch = List.is_empty (validate ~path branch input) in
-      if List.is_empty schema.one_of || List.exists fits schema.one_of then []
+      if not (fails "oneOf" fits schema.one_of) then []
       else
         let name branch = Option.value (kind_name branch) ~default:"valid value" in
         [ path ^ ": expected " ^ Text.concat " or " (List.map name schema.one_of) ]
@@ -142,7 +144,7 @@ let rec validate ?(path = "$") schema input =
           (fun name ->
             if Json.has input name then None else Some (path ^ "." ^ name ^ ": required"))
           schema.required
-        @ List.concat_map
+        @ Slice.concat_map
             (fun (name, property) ->
               if Json.has input name then
                 validate ~path:(path ^ "." ^ name) property (Json.get input name)
@@ -151,10 +153,9 @@ let rec validate ?(path = "$") schema input =
       else
         match schema.items with
         | Some items when Json.is_array input ->
-            Json.items input
-            |> List.mapi (fun index value ->
+            List.mapi (fun index value -> (index, value)) (Json.items input)
+            |> Slice.concat_map (fun (index, value) ->
                    validate ~path:(path ^ "[" ^ Num.show index ^ "]") items value)
-            |> List.concat
         | _ -> []
     in
     enum @ branches @ nested
