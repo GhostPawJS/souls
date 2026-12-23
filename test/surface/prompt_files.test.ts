@@ -1,10 +1,11 @@
 import assert from 'node:assert/strict';
+import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
 import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
-import { runCli } from '../support/cli.ts';
+import { command, prefix, runCli } from '../support/cli.ts';
 
 test('a prompt file is valid UTF-8 and has the hash that was told, wherever the budget cuts', async () => {
 	const cwd = mkdtempSync(join(tmpdir(), 'souls-prompt-'));
@@ -24,6 +25,24 @@ test('a prompt file is valid UTF-8 and has the hash that was told, wherever the 
 		// Here a dash is a name like any other.
 		assert.equal((await run('render', '1', '--into', '-')).code, 0);
 		assert.equal(statSync(join(cwd, '-')).mode & 0o111, 0);
+	} finally {
+		rmSync(cwd, { recursive: true });
+	}
+});
+
+test('closed streams are no failure, and nothing is printed into a file', () => {
+	const cwd = mkdtempSync(join(tmpdir(), 'souls-streams-'));
+	const program = [command, ...prefix].map((word) => `'${word}'`).join(' ');
+	const run = (words: string) =>
+		execFileSync('sh', ['-c', `${program} --db x.db ${words}`], { cwd });
+	try {
+		run('soul create Ada --essence e --description d <&- >&- 2>&-');
+		run('render Ada --into prompt.md <&- >&-');
+		assert.match(
+			readFileSync(join(cwd, 'prompt.md'), 'utf8'),
+			/^<!-- souls:begin -->.+end -->\n?$/s,
+		);
+		assert.match(String(run('soul list </dev/null')), /1 active soul/);
 	} finally {
 		rmSync(cwd, { recursive: true });
 	}

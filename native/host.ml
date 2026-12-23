@@ -2,6 +2,9 @@
 
 type build = { variant : string; target : string }
 
+(** Gives standard streams that are closed a place to go. For programs, before anything else. *)
+external fill_streams : unit -> unit = "souls_fill_streams" [@@noalloc]
+
 external isatty : int -> bool = "souls_isatty" [@@noalloc]
 external user_home : unit -> string = "souls_user_home"
 

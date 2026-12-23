@@ -12,6 +12,11 @@ let strict_field name decode input =
   if Json.is_undefined value then None else Some (decode value)
 
 let text name input = field name Json.to_text input
+
+(* What a trace is told must be text: anything else counts as blank, which is refused. *)
+let words value = if Json.is_text value then Json.to_text value else ""
+let said name input = strict_field name words input
+
 let number name input = field name Json.to_number input
 let int name input = field name Json.to_int input
 let flag name input = field name Json.is_truthy input
@@ -192,13 +197,13 @@ let settlement ?around input : Trace_change.settlement =
   let either read = match read input with None -> Option.bind around read | given -> given in
   {
     state = outcome (the_text "as" input);
-    reason = Option.value (either (text "reason")) ~default:"";
+    reason = Option.value (either (said "reason")) ~default:"";
     at = either (strict_field "at" moment);
   }
 
 let trace ?(soul = "soulId") input : Trace_change.input =
   {
-    text = the_text "text" input;
+    text = words (get input "text");
     souls =
       List.map (fun link -> (the_id soul link, role (get link "role"))) (Json.items (get input "souls"));
     tags = texts "tags" input;
@@ -208,7 +213,7 @@ let trace ?(soul = "soulId") input : Trace_change.input =
     due_at = field "dueAt" moment input;
     supersedes = int "supersedes" input;
     merged_from = ints "mergedFrom" input;
-    reason = text "reason" input;
+    reason = said "reason" input;
     settlement = field "settle" (settlement ~around:input) input;
     is_import = is_set "import" input;
   }
@@ -218,13 +223,13 @@ let revision input : Trace_change.revision =
     edit name decode input ~keep:Trace_change.Keep ~set:(fun value -> Set value)
   in
   {
-    text = text "text" input;
+    text = said "text" input;
     due_at = edit "dueAt" moment;
     weight = edit "weight" Json.to_number;
     supersedes = edit "supersedes" Json.to_int;
     merged_from =
       (if Json.is_array (get input "mergedFrom") then Some (ints "mergedFrom" input) else None);
-    reason = the_text "reason" input;
+    reason = words (get input "reason");
   }
 
 let traces ?(has_state = true) input : Trace_list.options =
@@ -280,10 +285,10 @@ let roll db id input =
   let settlement : Trace_change.settlement =
     {
       state = Option.fold (text "as" input) ~none:Trace.Done ~some:outcome;
-      reason = Option.value (text "reason" input) ~default:"rolled forward";
+      reason = Option.value (field "reason" words input) ~default:"rolled forward";
       at = strict_field "at" moment input;
     }
   in
-  let own = List.filter (fun (name, _) -> name <> "souls") (Json.fields input) in
+  let own = List.filter (fun (name, _) -> name <> "souls" && name <> "supersedes") (Json.fields input) in
   let next = { (trace (Json.record own)) with due_at = field "nextDue" moment input } in
-  Trace_change.roll db id settlement next (context input) ?text:(text "text" input)
+  Trace_change.roll db id settlement next (context input) ?text:(field "text" words input)

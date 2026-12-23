@@ -194,5 +194,20 @@ export const story = [
 		['render', 'Smiler', '--into', `smile${budget}.md`, '--budget', String(budget)],
 	]),
 	[['render', '1', '--into', '-']],
+	[
+		[
+			'call',
+			'trace_soul',
+			'{"action":"record","text":"Water","souls":[{"soul":1,"role":"owner"}]}',
+		],
+	],
+	...['[1,2]', '[]', '1'].map((parents) => [
+		[
+			'call',
+			'trace_soul',
+			`{"action":"roll","id":1,"nextDue":"+1d","supersedes":${parents},"text":"Again"}`,
+		],
+	]),
+	[['trace', 'list']],
 	[['soul', 'list']],
 ];

@@ -154,7 +154,25 @@ export const edges = [
 	// Traces: what does not fit together.
 	trace({ settle: { as: 'open', reason: 'no' } }),
 	trace({ reason: 'top', settle: { as: 'done' } }),
+	...[5, null, true, {}, ['a']].flatMap((odd) => [
+		trace({ text: odd }),
+		trace({ reason: odd }),
+		trace({ settle: { as: 'done', reason: odd } }),
+		['write', 'reviseTrace', [1, { text: odd, reason: 'r' }]],
+		['write', 'reviseTrace', [1, { text: 'New', reason: odd }]],
+		['write', 'untagTrace', [1, ['a'], { reason: odd }]],
+		['write', 'tagTrace', [1, ['a'], { reason: odd }]],
+		['write', 'rollTrace', [1, { nextDue: now, reason: odd }]],
+		['write', 'rollTrace', [1, { nextDue: now, text: odd }]],
+	]),
 	trace({ reason: 'top', settle: { as: 'done', reason: 'own' } }),
+	// Rolling supersedes the rolled trace, whatever else is asked for.
+	...[[2, 3], [1], [], 2, null, [0, 'x']].flatMap((supersedes, at) => {
+		const text = `Rolled ${at}`;
+		const kept = ['write', 'recordTrace', [{ text, souls: soul }]];
+		const roll = { action: 'roll', id: 4 + at, nextDue: now, text, supersedes };
+		return [kept, tool('traceSoul', roll), tool('traceSoul', { ...roll, id: 2 })];
+	}),
 	trace({ settle: { as: 'done', at: now + 400 * day } }),
 	trace({ mergedFrom: [1, 1] }),
 	trace({ supersedes: 1, mergedFrom: [1] }),

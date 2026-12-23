@@ -93,7 +93,8 @@ let prepare db input =
   in
   let parents = Json.get input "supersedes" in
   let fields =
-    if not (Json.is_array parents) then fields
+    (* A trace that rolls another forward supersedes that one, whatever is asked for. *)
+    if (not (Json.is_array parents)) || Json.to_text (Json.get input "action") = "roll" then fields
     else
       let first, others =
         match Json.items parents with

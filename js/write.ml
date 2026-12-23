@@ -97,8 +97,8 @@ let fadeExhaustedShards db options =
 (* {1 Traces} *)
 
 let initTraceTables = Schema.install_traces
-let reason = Input.text "reason"
-let the_reason = Input.the_text "reason"
+let reason = Input.said "reason"
+let the_reason options = Option.value (reason options) ~default:""
 let recordTrace db input = Codec.trace (Trace_change.record db (Input.trace input) (Input.context input))
 
 let recordTraceBatch db items =
