@@ -120,16 +120,15 @@ let zoned field text =
 (** The zone that dates without one belong to: the named one, [TZ], or that of the system. *)
 let zone_name tz = match tz with Some _ -> tz | None -> Host.env "TZ"
 
+let zone ~field ~now ~tz =
+  let complain () = invalid (field ^ ": invalid time zone; expected IANA tz and " ^ forms) in
+  match zone_name tz with
+  | _ when not (Calendar.is_time now) -> complain ()
+  | None -> Zone.host
+  | Some name -> ( match Zone.named name with Some zone -> zone | None -> complain ())
+
 let read value ~field ~now ~tz =
-  let zone =
-    let complain () =
-      invalid (field ^ ": invalid time zone; expected IANA tz and " ^ forms)
-    in
-    match zone_name tz with
-    | _ when not (Calendar.is_time now) -> complain ()
-    | None -> Zone.host
-    | Some name -> ( match Zone.named name with Some zone -> zone | None -> complain ())
-  in
+  let zone = zone ~field ~now ~tz in
   let instant time =
     if Num.is_integer time && Num.max time (-.time) <= max_safe && Calendar.is_time time then
       Instant time
@@ -217,3 +216,8 @@ and present ?unless context =
 
 (** The moment a call takes for the present. *)
 let now context = present context
+
+(** Complains about an unknown zone where no time is read that would. *)
+let check_zone context ~field =
+  let now = match context.now with Some (At now) -> now | _ -> Clock.now () in
+  ignore (zone ~field ~now ~tz:context.tz)

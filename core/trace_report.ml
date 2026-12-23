@@ -189,13 +189,16 @@ let stats db ?with_soul_id ?(half_life = 30.) (options : Trace_list.options) =
     let weights_total = count filtered in
     let heads = filtered @ [ (Trace.is_head ~has_merges, []) ] in
     let heads_total = if options.include_superseded then count heads else weights_total in
-    let limit total = if options.all then float_of_int total else Option.value options.limit ~default:20. in
-    if not (Num.is_safe (limit 0) && limit 0 >= 0.) then
+    (* "All" has always meant as many weights as there are heads. *)
+    let limit =
+      if options.all then float_of_int heads_total else Option.value options.limit ~default:20.
+    in
+    if not (Num.is_safe limit && limit >= 0.) then
       Fault.raise_ Validation "limit must be a non-negative integer";
-    let top select conditions total read =
+    let top select conditions read =
       Db.all db
         ("SELECT t.id AS id" ^ select ^ Trace_list.from conditions ^ Trace_list.newest_first ^ " LIMIT ?")
-        (Trace_list.params conditions @ [ Db.of_real (limit total) ])
+        (Trace_list.params conditions @ [ Db.of_real limit ])
         read
     in
     let weights =
@@ -204,13 +207,13 @@ let stats db ?with_soul_id ?(half_life = 30.) (options : Trace_list.options) =
           ("SELECT t.id AS id,COALESCE(t.weight,1)*pow(0.5,(?-t.created_at)/86400000.0/?) AS weight"
           ^ Trace_list.from filtered ^ Trace_list.newest_first ^ " LIMIT ?")
           ((Db.of_real now :: Db.of_real half_life :: Trace_list.params filtered)
-          @ [ Db.of_real (limit weights_total) ])
+          @ [ Db.of_real limit ])
           (fun row -> (Db.int row c_id, Db.real row (Db.col 1 "weight")))
       with
       | weights -> weights
       (* Builds of SQLite for browsers may lack it. *)
       | exception error when Text.contains (Fault.message error) "no such function: pow" ->
-          top ",COALESCE(t.weight,1) AS weight,t.created_at AS created_at" filtered weights_total
+          top ",COALESCE(t.weight,1) AS weight,t.created_at AS created_at" filtered
             (fun row ->
               let age = now -. Db.real row (Db.col 2 "created_at") in
               ( Db.int row c_id,
@@ -228,7 +231,7 @@ let stats db ?with_soul_id ?(half_life = 30.) (options : Trace_list.options) =
         (fun head ->
           ( head,
             certainty (List.map (fun (id, depth) -> (depth, weight_of id)) (line db head ~has_merges)) ))
-        (top "" heads heads_total (fun row -> Db.int row c_id))
+        (top "" heads (fun row -> Db.int row c_id))
     in
     {
       overdue_owned;

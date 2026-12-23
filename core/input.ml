@@ -1,0 +1,268 @@
+(** Reads the options that callers give as JSON: tools, the command line and the npm package. *)
+
+let get = Json.get
+
+let field name decode input =
+  let value = get input name in
+  if Json.is_nullish value then None else Some (decode value)
+
+let text name input = field name Json.to_text input
+let number name input = field name Json.to_number input
+let int name input = field name Json.to_int input
+let flag name input = field name Json.is_truthy input
+let is_set name input = Json.is_truthy (get input name)
+let texts name input = List.map Json.to_text (Json.items (get input name))
+let ints name input = List.map Json.to_int (Json.items (get input name))
+let the_text name input = Option.value (text name input) ~default:""
+let the_number name input ~default = Option.value (number name input) ~default
+let the_id name input = Json.to_int (get input name)
+let now input = match number "now" input with Some now -> now | None -> Clock.now ()
+
+(** A field that may be left alone, cleared or set. *)
+let edit name decode input ~keep ~set =
+  let value = get input name in
+  if Json.is_undefined value then keep
+  else set (if Json.is_null value then None else Some (decode value))
+
+(* {1 Souls} *)
+
+let soul input : Soul.input =
+  {
+    name = the_text "name" input;
+    essence = the_text "essence" input;
+    description = the_text "description" input;
+    slug = text "slug" input;
+    external_id = text "externalId" input;
+  }
+
+let readiness input : Readiness.options =
+  let default = Readiness.defaults in
+  {
+    readiness = text "readiness" input;
+    min_cluster_size = the_number "minClusterSize" input ~default:default.min_cluster_size;
+    min_source_diversity =
+      the_number "minSourceDiversity" input ~default:default.min_source_diversity;
+    min_spread_days = the_number "minSpreadDays" input ~default:default.min_spread_days;
+    threshold = the_number "crystallizationThreshold" input ~default:default.threshold;
+    cluster_threshold = the_number "clusterThreshold" input ~default:default.cluster_threshold;
+    expiry_days = the_number "shardExpiryDays" input ~default:default.expiry_days;
+    now = number "now" input;
+  }
+
+let evidence input : Refine.evidence =
+  {
+    shard_ids = ints "shardIds" input;
+    operator = text "operator" input;
+    reason = text "reason" input;
+    strict = flag "strict" input;
+    check = readiness input;
+  }
+
+(* Naming a field clears it even when its value is missing. *)
+let clearable name input =
+  if Json.has input name then Refine.Set (text name input) else Refine.Keep
+
+let changes input : Refine.changes =
+  {
+    name = text "name" input;
+    essence = text "essence" input;
+    description = text "description" input;
+    slug = clearable "slug" input;
+    external_id = clearable "externalId" input;
+  }
+
+let plan input : Level.plan =
+  let group input : Level.group =
+    {
+      sources = ints "sourceTraitIds" input;
+      principle = the_text "mergedPrinciple" input;
+      provenance = the_text "mergedProvenance" input;
+    }
+  in
+  {
+    essence = the_text "newEssence" input;
+    consolidations = List.map group (Json.items (get input "consolidations"));
+    promoted = ints "promotedTraitIds" input;
+    carried = ints "carriedTraitIds" input;
+  }
+
+(* {1 Shards} *)
+
+let filter = function
+  | "pending" -> Some Shard.Pending
+  | "sealed" -> Some Sealed
+  | "faded" -> Some Faded
+  | "all" -> Some All
+  | _ -> None
+
+let shards input : Shard.options =
+  {
+    status = Option.bind (text "status" input) filter;
+    soul_id = int "soulId" input;
+    source = text "source" input;
+    tags = texts "tags" input;
+    expiry_days = number "shardExpiryDays" input;
+    limit = the_number "limit" input ~default:Shard.any.limit;
+    offset = the_number "offset" input ~default:Shard.any.offset;
+  }
+
+let moment value =
+  if Json.is_number value then Moment.At (Json.to_number value) else Said (Json.to_text value)
+
+let shard input : Drop.input =
+  {
+    content = the_text "content" input;
+    source = the_text "source" input;
+    soul_ids = ints "soulIds" input;
+    tags = texts "tags" input;
+    is_sealed = is_set "sealed" input;
+    occurred_at = field "occurredAt" moment input;
+    tz = text "tz" input;
+    idempotency_key = text "idempotencyKey" input;
+    ref_ = text "ref" input;
+    trace_ids = ints "traceIds" input;
+    now = number "now" input;
+  }
+
+let report input : Evidence.options =
+  let default = Evidence.defaults in
+  {
+    query = text "query" input;
+    tags = texts "tags" input;
+    expiry_days = number "shardExpiryDays" input;
+    stale_days = number "staleDays" input;
+    cluster_threshold = number "clusterThreshold" input;
+    negations =
+      (if Json.is_array (get input "negationWords") then texts "negationWords" input
+       else default.negations);
+    shown_members = the_number "maxMembersPerCluster" input ~default:default.shown_members;
+    is_full = is_set "full" input;
+  }
+
+(* {1 Prompts} *)
+
+let prompt input : Publication.options =
+  {
+    order = (if text "order" input = Some "density" then Density else Citations);
+    include_provenance = is_set "includeProvenance" input;
+    commitments =
+      (match text "traces" input with
+      | None | Some "" -> None
+      | Some "due" -> Some Due
+      | Some _ -> Some Open);
+    now = number "now" input;
+  }
+
+let target input : Publication.target =
+  {
+    into = text "into" input;
+    marker = Option.value (text "marker" input) ~default:"souls";
+    budget = number "budget" input;
+    expected_hash = text "expectHash" input;
+  }
+
+(* {1 Traces} *)
+
+let context input : Moment.context = { now = field "now" moment input; tz = text "tz" input }
+
+let role value =
+  let is_code code = Json.is_number value && Json.to_number value = float_of_int code in
+  let is name code = is_code code || (Json.is_text value && Json.to_text value = name) in
+  if is "owner" 0 then Trace.Owner
+  else if is "counterpart" 1 then Counterpart
+  else if is "subject" 2 then Subject
+  else Fault.raise_ Validation "role must be owner|counterpart|subject or 0|1|2"
+
+(* What is neither is refused when it is about to be settled. *)
+let outcome = function "done" -> Trace.Done | "dropped" -> Dropped | _ -> Open
+
+let settlement input : Trace_change.settlement =
+  {
+    state = outcome (the_text "as" input);
+    reason = the_text "reason" input;
+    at = field "at" moment input;
+  }
+
+let trace ?(soul = "soulId") input : Trace_change.input =
+  {
+    text = the_text "text" input;
+    souls =
+      List.map (fun link -> (the_id soul link, role (get link "role"))) (Json.items (get input "souls"));
+    tags = texts "tags" input;
+    weight = number "weight" input;
+    created_at = field "createdAt" moment input;
+    updated_at = field "updatedAt" moment input;
+    due_at = field "dueAt" moment input;
+    supersedes = int "supersedes" input;
+    merged_from = ints "mergedFrom" input;
+    reason = text "reason" input;
+    settlement = field "settle" settlement input;
+    is_import = is_set "import" input;
+  }
+
+let revision input : Trace_change.revision =
+  let edit name decode =
+    edit name decode input ~keep:Trace_change.Keep ~set:(fun value -> Set value)
+  in
+  {
+    text = text "text" input;
+    due_at = edit "dueAt" moment;
+    weight = edit "weight" Json.to_number;
+    supersedes = edit "supersedes" Json.to_int;
+    merged_from =
+      (if Json.is_array (get input "mergedFrom") then Some (ints "mergedFrom" input) else None);
+    reason = the_text "reason" input;
+  }
+
+let traces input : Trace_list.options =
+  {
+    context = context input;
+    soul_id = int "soulId" input;
+    role = field "role" role input;
+    state = field "state" (fun name -> Trace.state (Json.to_text name)) input;
+    tag = text "tag" input;
+    tag_prefix = text "tagPrefix" input;
+    tags = texts "tags" input;
+    exclude_tags = texts "excludeTags" input;
+    due_before = field "dueBefore" moment input;
+    text = text "query" input;
+    include_superseded = is_set "includeSuperseded" input;
+    include_retired = is_set "includeRetired" input;
+    limit = number "limit" input;
+    offset = the_number "offset" input ~default:0.;
+    all = is_set "all" input;
+  }
+
+(** A window of time in milliseconds: a number, or a text such as [3d] or [12h]. *)
+let within input =
+  field "within"
+    (fun value ->
+      if Json.is_number value then Json.to_number value
+      else
+        let text = Json.to_text value in
+        let size = Text.length text - 1 in
+        let digits = Text.sub text 0 (max 0 size) in
+        let is_plain =
+          match Text.index digits "." with
+          | None -> Text.is_digits digits
+          | Some at ->
+              Text.is_digits (Text.sub digits 0 at)
+              && Text.is_digits (Text.sub digits (at + 1) (size - at - 1))
+        in
+        let is unit = Text.ends_with text unit in
+        if not (is_plain && (is "d" || is "h")) then
+          Fault.raise_ Validation "within must be a duration such as 3d or 12h";
+        Num.of_text digits *. if is "d" then 86400000. else 3600000.)
+    input
+
+(** What asks for due traces; complains about the page before the window. *)
+let due input =
+  let options = traces input in
+  Trace_list.check_bounds (Option.value options.limit ~default:0.) options.offset;
+  (options, within input)
+
+let roll db id input =
+  Trace_change.roll db id (context input)
+    ?state:(field "as" (fun name -> outcome (Json.to_text name)) input)
+    ?reason:(text "reason" input) ?at:(field "at" moment input) ?text:(text "text" input)
+    ~next_due:(moment (get input "nextDue"))

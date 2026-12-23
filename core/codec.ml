@@ -32,8 +32,7 @@ let soul (s : Soul.t) =
 
 let souls = Json.list soul
 
-let trait (t : Trait.t) =
-  Json.record
+let trait_fields (t : Trait.t) =
     [
       ("id", int t.id);
       ("soulId", int t.soul_id);
@@ -45,6 +44,11 @@ let trait (t : Trait.t) =
       ("createdAt", num t.created_at);
       ("updatedAt", num t.updated_at);
     ]
+
+let trait t = Json.record (trait_fields t)
+
+let trait_with_warnings t warnings =
+  Json.record (trait_fields t @ unless_empty "warnings" texts warnings)
 
 let traits = Json.list trait
 
@@ -85,6 +89,14 @@ let dropped (r : Drop.result) =
   Json.record
     ([ ("shard", shard r.shard); ("crystallizationTriggers", ints r.triggers) ]
     @ truth "duplicate" r.is_duplicate)
+
+let dropped_all (results, triggers) =
+  Json.record
+    ([
+       ("shards", shards (List.map (fun (r : Drop.result) -> r.shard) results));
+       ("crystallizationTriggers", ints triggers);
+     ]
+    @ unless_empty "results" (Json.list dropped) results)
 
 let counts name = Json.list (fun (key, count) -> Json.record [ (name, text key); ("count", int count) ])
 
@@ -318,6 +330,9 @@ let difference (d : Publication.difference) =
 
 let trace = Trace.to_json
 let traces = Json.list trace
+
+(** A trace and the shard that was just given it as backing. *)
+let cited shard_id t = Json.record (Trace.fields t @ [ ("shardId", int shard_id) ])
 
 let trace_page_fields (p : Trace_list.page) =
   [

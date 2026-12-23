@@ -2,7 +2,7 @@
     time, that say the same. *)
 
 type options = {
-  readiness : Config.readiness option;
+  readiness : string option;  (** [converged] or [legacy] *)
   min_cluster_size : float;
   min_source_diversity : float;
   min_spread_days : float;

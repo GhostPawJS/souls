@@ -60,9 +60,11 @@ let next_offset ~offset ~shown ~total =
 
 (* {1 Filters} *)
 
+(* The limits look needless, but keep SQLite 3.51 from turning these into joins: after a row that an
+   OFFSET skips, such a join goes on with the second match of the same trace. *)
 let conditions ?due_by options ~has_merges =
   let trace_tag comparison =
-    " (SELECT 1 FROM soul_trace_tags g WHERE g.trace_id=t.id AND " ^ comparison ^ ")"
+    " (SELECT 1 FROM soul_trace_tags g WHERE g.trace_id=t.id AND " ^ comparison ^ " LIMIT 1)"
   in
   let when_ condition sql = if condition then [ (sql, []) ] else [] in
   let given value condition = match value with Some value -> [ condition value ] | None -> [] in
@@ -79,7 +81,7 @@ let conditions ?due_by options ~has_merges =
       [
         ( "EXISTS (SELECT 1 FROM soul_trace_souls l WHERE "
           ^ Text.concat " AND " ("l.trace_id=t.id" :: List.map fst clauses)
-          ^ ")",
+          ^ " LIMIT 1)",
           List.concat_map snd clauses );
       ]
   in
@@ -99,7 +101,7 @@ let conditions ?due_by options ~has_merges =
   when_ (not options.include_superseded) (Trace.is_head ~has_merges)
   @ when_
       (not options.include_retired)
-      "EXISTS (SELECT 1 FROM soul_trace_souls l JOIN souls s ON s.id=l.soul_id WHERE l.trace_id=t.id AND s.deleted_at IS NULL)"
+      "EXISTS (SELECT 1 FROM soul_trace_souls l JOIN souls s ON s.id=l.soul_id WHERE l.trace_id=t.id AND s.deleted_at IS NULL LIMIT 1)"
   @ linked
   @ given options.state (fun state -> ("t.state=?", [ Db.of_int (Trace.state_code state) ]))
   @ List.map
@@ -161,6 +163,7 @@ let due db ?(within = default_within) options =
   let due_by = Num.trunc (now +. within) in
   if not (Calendar.is_time due_by) then Fault.other "Invalid time value";
   if (Calendar.of_time due_by).year > 9999 then Moment.fail "dueBefore";
+  Moment.check_zone options.context ~field:"dueBefore";
   if not (Schema.has_traces db) then []
   else
     bare db { options with state = Some Open } ~due_by ~order:" ORDER BY t.due_at,t.id"
@@ -236,7 +239,7 @@ let search db query options =
       }
     in
     (* Without an index, or without words in the query, look for the text itself. *)
-    if Schema.has db "soul_traces_fts" then
+    if Text.words query <> [] && Schema.has db "soul_traces_fts" then
       match run ~by_words:true with found -> found | exception _ -> run ~by_words:false
     else run ~by_words:false
 

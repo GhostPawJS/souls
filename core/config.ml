@@ -2,8 +2,6 @@
 
 type readiness = Converged | Legacy
 
-let readiness_name = function Converged -> "converged" | Legacy -> "legacy"
-
 let readiness = function
   | "converged" -> Converged
   | "legacy" -> Legacy
@@ -38,8 +36,8 @@ let resolve_strict db = function
       | _ -> get db "strict" = Some "true")
 
 let resolve_readiness db = function
-  | Some known -> known
+  | Some name -> readiness name
   | None -> (
       match Host.env "GHOSTPAW_SOULS_READINESS" with
-      | Some value -> readiness value
+      | Some name -> readiness name
       | None -> Option.fold (get db "readiness") ~some:readiness ~none:Converged)
