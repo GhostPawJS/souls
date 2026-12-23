@@ -1,7 +1,7 @@
 interface BarProps {
 	value: number;
 	max: number;
-	color?: string;
+	color?: string | undefined;
 	label?: string;
 }
 

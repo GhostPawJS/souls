@@ -6,20 +6,23 @@ let set exec milliseconds = exec ("PRAGMA busy_timeout=" ^ Num.to_string (Num.mi
    the free moment for the whole time, so here it only ever gets to ask a few times. *)
 let glance = 15.
 
-(** Executes [sql], again and again while another connection is in the way. *)
-let run exec ~timeout sql =
+(** Does [act], again and again while another connection is in the way. *)
+let run exec ~timeout act =
   let deadline = Clock.now () +. timeout in
   let rec attempt ~announced =
-    match exec sql with
-    | () -> set exec timeout
+    match act () with
+    | result ->
+        set exec timeout;
+        result
     | exception error when Fault.is_busy error && Clock.now () < deadline ->
-        if not announced then
+        if not announced then (
           Host.err ("Waiting for SQLite lock (timeout " ^ Num.to_string timeout ^ "ms).\n");
+          set exec (Num.min glance timeout));
         Clock.pause ();
         attempt ~announced:true
     | exception error ->
         set exec timeout;
         Fault.rethrow error
   in
-  set exec (Num.min glance timeout);
+  set exec 0.;
   attempt ~announced:false

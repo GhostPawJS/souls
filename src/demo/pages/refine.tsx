@@ -1,4 +1,4 @@
-import * as read from '../../read.ts';
+import { read } from '@ghostpaw/souls';
 import { LevelBadge } from '../components/badge.tsx';
 import { EmptyState } from '../components/empty_state.tsx';
 import { useDb, useLiveData } from '../hooks.ts';

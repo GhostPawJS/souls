@@ -56,10 +56,10 @@ let create_directory path =
       usage ("Cannot create database directory " ^ directory ^ ": " ^ reason)
 
 (** Creates or upgrades the tables; a file that needs neither may well be read-only. *)
-let prepare db ~timeout =
+let prepare db =
   let since = Clock.now () in
   if not (Schema.is_current db) then (
-    if not (Schema.has db "souls") then Patience.run (Db.exec db) ~timeout "PRAGMA journal_mode=WAL";
+    if not (Schema.has db "souls") then Db.patiently db (fun () -> Db.exec db "PRAGMA journal_mode=WAL");
     Db.transaction db (fun () -> Schema.install db));
   report "init" since
 
@@ -72,9 +72,9 @@ let open_ path =
   let { db; _ } = opened in
   match
     Db.be_patient db ~timeout;
-    Patience.run (Db.exec db) ~timeout "SELECT 1 FROM sqlite_master LIMIT 1";
+    Db.patiently db (fun () -> Db.exec db "SELECT 1 FROM sqlite_master LIMIT 1");
     report "open" since;
-    prepare db ~timeout
+    prepare db
   with
   | () -> opened
   | exception error ->

@@ -319,7 +319,7 @@ let rename_batch = function
   | words -> words
 
 let version_text argv =
-  let { Host.variant; target } = Host.build in
+  let { Host.variant; target } = Host.build () in
   let has flag = List.mem flag argv in
   (if has "--json" then
      Json.print

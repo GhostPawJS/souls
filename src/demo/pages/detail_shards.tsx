@@ -1,4 +1,4 @@
-import * as read from '../../read.ts';
+import { read } from '@ghostpaw/souls';
 import { Bar } from '../components/bar.tsx';
 import { Explainer } from '../components/explainer.tsx';
 import { Panel } from '../components/panel.tsx';

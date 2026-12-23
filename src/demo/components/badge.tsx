@@ -1,6 +1,8 @@
+import type { ComponentChildren } from 'preact';
+
 interface BadgeProps {
 	variant?: 'accent' | 'success' | 'warn' | 'danger' | 'muted';
-	children: string | number;
+	children: ComponentChildren;
 }
 
 export function Badge({ variant = 'muted', children }: BadgeProps) {

@@ -22,6 +22,8 @@ const pick = (list) => list[Math.floor(random() * list.length)];
 // Both processes see the same clock, which advances by a few hours per command.
 let clock = 1_780_000_000_000;
 const frozen = new URL('./frozen_clock.mjs', import.meta.url).pathname;
+const { FROZEN_CLOCK } = process.env;
+const frozenLibrary = FROZEN_CLOCK ? resolve(FROZEN_CLOCK) : '';
 const command = (file) =>
 	file.endsWith('.js') ? [process.execPath, ['--import', frozen, file]] : [file, []];
 function run(file, name, args, input, env) {
@@ -36,8 +38,8 @@ function run(file, name, args, input, env) {
 			HOME: cwd,
 			TZ: 'Europe/Berlin',
 			SOULS_TEST_NOW: String(clock),
-			DYLD_INSERT_LIBRARIES: process.env.FROZEN_CLOCK ?? '',
-			LD_PRELOAD: process.env.FROZEN_CLOCK ?? '',
+			DYLD_INSERT_LIBRARIES: frozenLibrary,
+			LD_PRELOAD: frozenLibrary,
 			...env,
 		},
 	});

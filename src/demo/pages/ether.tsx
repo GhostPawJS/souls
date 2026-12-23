@@ -1,5 +1,5 @@
+import type { SoulsDb } from '@ghostpaw/souls';
 import { useEffect, useState } from 'preact/hooks';
-import type { SoulsDb } from '../../database.ts';
 import { EmptyState } from '../components/empty_state.tsx';
 import { Explainer } from '../components/explainer.tsx';
 import { Panel } from '../components/panel.tsx';

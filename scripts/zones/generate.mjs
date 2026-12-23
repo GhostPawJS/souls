@@ -161,7 +161,9 @@ function withRule(found) {
 
 function encode(zone) {
 	const [explicit, rules, first] = withRule(history(zone));
-	const types = [...new Set([...explicit, ...rules.map((rule) => [0, rule.value])].map(([, v]) => v))];
+	const types = [
+		...new Set([...explicit, ...rules.map((rule) => [0, rule.value])].map(([, v]) => v)),
+	];
 	const steps = explicit.slice(1).map(([second, value], index) => {
 		const previous = index === 0 ? FIRST : explicit[index][0];
 		return `${(second - previous).toString(36)} ${types.indexOf(value)}`;

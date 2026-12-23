@@ -1,7 +1,7 @@
 import './sql_wasm_module.ts';
 
+import { initSoulsTables } from '@ghostpaw/souls';
 import { render } from 'preact';
-import { initSoulsTables } from '../init_souls_tables.ts';
 import { App } from './app.tsx';
 import { BrowserSoulsDb } from './browser_db.ts';
 import { loadSqlJs } from './load_sqljs.ts';

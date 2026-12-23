@@ -1,6 +1,6 @@
+import type { SoulsDb } from '@ghostpaw/souls';
 import { createContext } from 'preact';
 import { useCallback, useContext, useRef, useState } from 'preact/hooks';
-import type { SoulsDb } from '../database.ts';
 
 export interface Toast {
 	id: number;

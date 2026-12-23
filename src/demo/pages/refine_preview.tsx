@@ -1,4 +1,4 @@
-import * as read from '../../read.ts';
+import { read } from '@ghostpaw/souls';
 import { Panel } from '../components/panel.tsx';
 import { useDb, useLiveData } from '../hooks.ts';
 

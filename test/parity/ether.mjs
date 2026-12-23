@@ -155,7 +155,8 @@ const server = createServer(({ url, headers }, response) => {
 		const parts = Buffer.from(books.csv);
 		let at = 0;
 		const timer = setInterval(() => {
-			response.write(parts.subarray(at, (at += 11)));
+			response.write(parts.subarray(at, at + 11));
+			at += 11;
 			if (at >= parts.length) {
 				clearInterval(timer);
 				response.end();
@@ -212,7 +213,7 @@ const { default: lib } = {
 		),
 	),
 };
-lib.forEach((library, side) => library.initSoulsTables(dbs[side]));
+for (const [side, library] of lib.entries()) library.initSoulsTables(dbs[side]);
 const both = (what, name, ...args) =>
 	compare(`${name} ${what} ${JSON.stringify(args)}`, (ether, side) =>
 		ether[name](dbs[side], ...args),

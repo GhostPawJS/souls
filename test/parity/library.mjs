@@ -9,8 +9,9 @@ import { pathToFileURL } from 'node:url';
 import { isDeepStrictEqual } from 'node:util';
 import { rows } from './database.mjs';
 
-const [candidate, reference, seed = '1', calls = '3000'] = process.argv.slice(2);
-const load = (directory) => import(pathToFileURL(resolve(directory, 'index.js')));
+const [candidate, reference] = process.argv.slice(2, 4).map((path) => resolve(path));
+const [seed = '1', calls = '3000'] = process.argv.slice(4);
+const load = (directory) => import(pathToFileURL(join(directory, 'index.js')));
 const home = mkdtempSync(join(tmpdir(), 'souls-parity-'));
 process.chdir(home);
 const sides = await Promise.all(

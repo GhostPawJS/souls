@@ -16,11 +16,6 @@ const buildOptions = {
 	bundle: true,
 	format: 'esm',
 	platform: 'browser',
-	define: {
-		'process.env.GHOSTPAW_SOULS_READINESS': 'undefined',
-		'process.env.GHOSTPAW_SOULS_STRICT': 'undefined',
-		'process.env.TZ': 'undefined',
-	},
 	target: ['es2022'],
 	sourcemap: true,
 	minify: !WATCH,

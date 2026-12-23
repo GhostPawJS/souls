@@ -1,5 +1,5 @@
 import type { SqlJsDatabase, SqlJsPrepared } from 'sql.js-fts5';
-import type { SoulsDb, SoulsRunResult, SoulsStatement } from '../database.ts';
+import type { SoulsDb, SoulsRunResult, SoulsStatement } from '../../types/database.ts';
 
 class BrowserStatement implements SoulsStatement {
 	constructor(
@@ -10,7 +10,7 @@ class BrowserStatement implements SoulsStatement {
 	run(...params: unknown[]): SoulsRunResult {
 		this.db.run(this.sql, params);
 		const rows = this.db.exec('SELECT last_insert_rowid() AS id');
-		const lastInsertRowid = rows.length > 0 ? (rows[0].values[0][0] as number) : 0;
+		const lastInsertRowid = (rows[0]?.values[0]?.[0] ?? 0) as number;
 		return { lastInsertRowid, changes: this.db.getRowsModified() };
 	}
 

@@ -14,7 +14,7 @@ external get : statement -> param array -> row option = "get"
 [@@mel.send] [@@mel.variadic] [@@mel.return nullable]
 
 external rows : statement -> param array -> row array = "all" [@@mel.send] [@@mel.variadic]
-external execute : statement -> param array -> outcome = "run" [@@mel.send] [@@mel.variadic]
+external step : statement -> param array -> outcome = "run" [@@mel.send] [@@mel.variadic]
 external last_rowid : outcome -> int = "lastInsertRowid" [@@mel.get]
 external changes : outcome -> int = "changes" [@@mel.get]
 external to_number : int -> int = "Number"
@@ -105,18 +105,8 @@ let all db sql params read =
   List.rev (collect 0 [])
 
 let iter db sql params visit = Array.iter visit (with_statement db sql params rows)
-let run db sql params = ignore (with_statement db sql params execute)
-let insert db sql params = to_number (last_rowid (with_statement db sql params execute))
-let change db sql params = to_number (changes (with_statement db sql params execute))
 
-(* {1 Transactions} *)
-
-type depths
-
-let depths : depths = [%mel.raw "new WeakMap()"]
-
-external depth_of : depths -> t -> int option = "get" [@@mel.send] [@@mel.return undefined_to_opt]
-external set_depth : depths -> t -> int -> unit = "set" [@@mel.send]
+(* {1 Patience} *)
 
 type patients
 
@@ -127,9 +117,30 @@ external patience_of : patients -> t -> float option = "get"
 
 external set_patience : patients -> t -> float -> unit = "set" [@@mel.send]
 
-(** Has write transactions wait for other processes, up to [timeout] milliseconds; for connections
-    that souls opened itself. *)
+(** Has writes wait for other processes, up to [timeout] milliseconds; for connections that souls
+    opened itself. *)
 let be_patient db ~timeout = set_patience patients db timeout
+
+let patiently db act =
+  match patience_of patients db with
+  | Some timeout when is_idle db -> Patience.run (exec db) ~timeout act
+  | _ -> act ()
+
+(* {1 Writing} *)
+
+let execute db sql params = patiently db (fun () -> with_statement db sql params step)
+let run db sql params = ignore (execute db sql params)
+let insert db sql params = to_number (last_rowid (execute db sql params))
+let change db sql params = to_number (changes (execute db sql params))
+
+(* {1 Transactions} *)
+
+type depths
+
+let depths : depths = [%mel.raw "new WeakMap()"]
+
+external depth_of : depths -> t -> int option = "get" [@@mel.send] [@@mel.return undefined_to_opt]
+external set_depth : depths -> t -> int -> unit = "set" [@@mel.send]
 
 (** Commits when [body] answers [true], else rolls back, as any exception does; nested calls use
     savepoints. *)
@@ -143,10 +154,7 @@ let attempt db body =
       exec db ("RELEASE SAVEPOINT " ^ savepoint))
   in
   if depth > 0 then exec db ("SAVEPOINT " ^ savepoint)
-  else (
-    match patience_of patients db with
-    | Some timeout -> Patience.run (exec db) ~timeout "BEGIN IMMEDIATE"
-    | None -> exec db "BEGIN IMMEDIATE");
+  else patiently db (fun () -> exec db "BEGIN IMMEDIATE");
   set_depth depths db (depth + 1);
   match
     let keep = body () in

@@ -26,7 +26,7 @@ external random : int -> string = "souls_random"
 (* The stubs raise errors that this module registers. *)
 let _ : exn -> string = Fault.message
 
-let build = { variant = "binary"; target = Target.name }
+let build () = { variant = "binary"; target = Target.name }
 let env name = Option.map Unicode.of_bytes (Sys.getenv_opt name)
 let argv () = List.map Unicode.of_bytes (List.tl (Array.to_list Sys.argv))
 let exists path = kind path > 0
@@ -55,11 +55,13 @@ let is_mute () = !complaint <> ""
 (** The exit code: that of the command, unless its output got lost. *)
 let finish code =
   flush ();
-  if not (is_mute ()) then code
-  else (
-    (* A reader such as [head] leaves when it has enough. *)
-    if !complaint <> "Broken pipe" then err ("Cannot write output: " ^ !complaint ^ "\n");
-    if code = 0 then 1 else code)
+  match !complaint with
+  | "" -> code
+  (* A reader such as [head] leaves when it has enough, which is no failure. *)
+  | "Broken pipe" -> 0
+  | complaint ->
+      err ("Cannot write output: " ^ complaint ^ "\n");
+      if code = 0 then 1 else code
 
 let stdin_is_tty () = isatty 0
 let stdout_is_tty () = isatty 1

@@ -1,5 +1,4 @@
-import type { SoulProfile } from '../../souls/get_soul_profile.ts';
-import type { SoulRecord } from '../../souls/types.ts';
+import type { SoulProfile, SoulRecord } from '@ghostpaw/souls';
 import { navigate } from '../router.tsx';
 import { LevelBadge } from './badge.tsx';
 import { HealthRing } from './health_ring.tsx';

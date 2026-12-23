@@ -1,5 +1,5 @@
+import { read } from '@ghostpaw/souls';
 import { useState } from 'preact/hooks';
-import * as read from '../../read.ts';
 import { useLiveData } from '../hooks.ts';
 import { navigate, useRoute } from '../router.tsx';
 import { loadSeeds } from '../seed.ts';

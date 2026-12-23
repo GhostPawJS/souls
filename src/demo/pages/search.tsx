@@ -1,8 +1,6 @@
+import type { ShardRecord, SoulsDb } from '@ghostpaw/souls';
+import { read } from '@ghostpaw/souls';
 import { useState } from 'preact/hooks';
-import type { SoulsDb } from '../../database.ts';
-import * as read from '../../read.ts';
-import { mapShardRow } from '../../shards/map_shard_row.ts';
-import type { ShardRecord, ShardRow } from '../../shards/types.ts';
 import { EmptyState } from '../components/empty_state.tsx';
 import { Explainer } from '../components/explainer.tsx';
 import { Panel } from '../components/panel.tsx';
@@ -20,11 +18,12 @@ function searchWithFallback(db: SoulsDb, q: string): ShardRecord[] {
 	try {
 		return read.searchShards(db, q);
 	} catch {
-		const sql = `SELECT ss.* FROM soul_shards ss WHERE ss.content LIKE ? ORDER BY ss.created_at DESC`;
+		const sql = `SELECT ss.id FROM soul_shards ss WHERE ss.content LIKE ? ORDER BY ss.created_at DESC`;
+		const byId = new Map(read.listShards(db).map((shard) => [shard.id, shard]));
 		return db
 			.prepare(sql)
-			.all<ShardRow>(`%${q}%`)
-			.map((row) => mapShardRow(db, row));
+			.all<{ id: number }>(`%${q}%`)
+			.flatMap(({ id }) => byId.get(id) ?? []);
 	}
 }
 

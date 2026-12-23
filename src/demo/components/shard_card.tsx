@@ -1,5 +1,5 @@
+import type { ShardRecord } from '@ghostpaw/souls';
 import { useState } from 'preact/hooks';
-import type { ShardRecord } from '../../shards/types.ts';
 import { relativeAge } from '../format.ts';
 import { Badge } from './badge.tsx';
 

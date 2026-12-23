@@ -1,7 +1,6 @@
+import type { ConsolidationGroup, LevelUpPlan, TraitRecord } from '@ghostpaw/souls';
+import { read } from '@ghostpaw/souls';
 import { useState } from 'preact/hooks';
-import type { ConsolidationGroup, LevelUpPlan } from '../../levels/types.ts';
-import * as read from '../../read.ts';
-import type { TraitRecord } from '../../traits/types.ts';
 import { Badge } from '../components/badge.tsx';
 import { Explainer } from '../components/explainer.tsx';
 import { Panel } from '../components/panel.tsx';
@@ -48,9 +47,7 @@ export function LevelUpPlanner({ soulId, onPlanChange }: LevelUpPlannerProps) {
 		value: string | number[],
 	) => {
 		setConsolidations((prev) => {
-			const next = [...prev];
-			next[idx] = { ...next[idx], [field]: value };
-			return next;
+			return prev.map((group, i) => (i === idx ? { ...group, [field]: value } : group));
 		});
 	};
 
@@ -60,15 +57,13 @@ export function LevelUpPlanner({ soulId, onPlanChange }: LevelUpPlannerProps) {
 
 	const toggleTraitInGroup = (groupIdx: number, traitId: number) => {
 		setConsolidations((prev) => {
-			const next = [...prev];
-			const group = { ...next[groupIdx] };
-			if (group.traitIds.includes(traitId)) {
-				group.traitIds = group.traitIds.filter((id) => id !== traitId);
-			} else {
-				group.traitIds = [...group.traitIds, traitId];
-			}
-			next[groupIdx] = group;
-			return next;
+			return prev.map((group, i) => {
+				if (i !== groupIdx) return group;
+				const traitIds = group.traitIds.includes(traitId)
+					? group.traitIds.filter((id) => id !== traitId)
+					: [...group.traitIds, traitId];
+				return { ...group, traitIds };
+			});
 		});
 	};
 
@@ -200,7 +195,7 @@ function TraitDispositionRow({
 	onSelect,
 }: {
 	trait: TraitRecord;
-	disposition?: Disposition;
+	disposition?: Disposition | undefined;
 	onSelect: (d: Disposition) => void;
 }) {
 	return (

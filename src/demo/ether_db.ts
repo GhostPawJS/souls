@@ -1,4 +1,4 @@
-import type { SoulsDb } from '../database.ts';
+import type { SoulsDb } from '@ghostpaw/souls';
 import { BrowserSoulsDb } from './browser_db.ts';
 import { loadSqlJs } from './load_sqljs.ts';
 
@@ -65,15 +65,13 @@ export async function getEtherDb(): Promise<SoulsDb> {
 	);
 
 	// Loaded on first use so the 6 MB dump stays out of the initial bundle.
-	// @ts-expect-error -- JSON import resolved by esbuild bundler
 	const entries = (await import('./ether_dump.json')).default as DumpEntry[];
 	const stmt = db.prepare(
 		`INSERT INTO ether_entries (source_id, external_id, name, description, content, category, tags, metadata, fetched_at)
 		 VALUES (?, ?, ?, ?, ?, ?, ?, ?, ?)`,
 	);
 	const now = Date.now();
-	for (let i = 0; i < entries.length; i++) {
-		const e = entries[i];
+	for (const [i, e] of entries.entries()) {
 		stmt.run(
 			e.source || 'unknown',
 			`${e.source}-${i}`,

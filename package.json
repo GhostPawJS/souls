@@ -70,7 +70,7 @@
 		"sea:bench": "node scripts/sea/bench.mjs",
 		"test:hunt": "opam exec -- dune build @test/hunt/runtest @test/library/runtest",
 		"test:native": "SOULS_CLI=_build/default/bin/main.exe npm run test:cli",
-		"test:cli": "node --experimental-strip-types --test --test-reporter=dot 'test/surface/*.test.ts' 'test/surfaces/cli*.test.ts'",
+		"test:cli": "node --experimental-strip-types --test --test-reporter=dot 'test/surface/*.test.ts' 'test/surfaces/cli*.test.ts' test/dogfood_feedback.test.ts test/host_features.test.ts test/traces/feedback_061.test.ts test/traces/polish.test.ts test/traces/surfaces.test.ts test/traces/trace_search.test.ts",
 		"check:deps": "node scripts/check-zero-deps.mjs"
 	},
 	"engines": {

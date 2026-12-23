@@ -1,4 +1,4 @@
-import type { EvidenceReport } from '../../shards/types.ts';
+import type { EvidenceReport } from '@ghostpaw/souls';
 import { Badge } from '../components/badge.tsx';
 import { Explainer } from '../components/explainer.tsx';
 import { Panel } from '../components/panel.tsx';

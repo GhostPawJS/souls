@@ -1,5 +1,5 @@
+import { write } from '@ghostpaw/souls';
 import { useEffect, useState } from 'preact/hooks';
-import * as write from '../../write.ts';
 import { Explainer } from '../components/explainer.tsx';
 import { Panel } from '../components/panel.tsx';
 import { getEtherDb } from '../ether_db.ts';

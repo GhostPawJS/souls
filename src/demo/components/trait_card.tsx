@@ -1,5 +1,5 @@
+import type { TraitRecord } from '@ghostpaw/souls';
 import { useState } from 'preact/hooks';
-import type { TraitRecord } from '../../traits/types.ts';
 import { relativeAge } from '../format.ts';
 import { Badge } from './badge.tsx';
 

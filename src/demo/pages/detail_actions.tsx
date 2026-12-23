@@ -1,6 +1,5 @@
+import { read, write } from '@ghostpaw/souls';
 import { useState } from 'preact/hooks';
-import * as read from '../../read.ts';
-import * as write from '../../write.ts';
 import { ActionButton } from '../components/action_button.tsx';
 import { ConfirmDialog } from '../components/confirm_dialog.tsx';
 import { useDb, useLiveData } from '../hooks.ts';

@@ -1,8 +1,7 @@
-import type { SoulsDb } from '../database.ts';
-import * as write from '../write.ts';
+import type { SoulsDb } from '@ghostpaw/souls';
+import { write } from '@ghostpaw/souls';
 
 const MS_PER_DAY = 86_400_000;
-const _MS_PER_HOUR = 3_600_000;
 
 export function loadSeeds(db: SoulsDb): void {
 	const now = Date.now();
@@ -70,8 +69,8 @@ export function loadSeeds(db: SoulsDb): void {
 	for (const sid of earlyShardIds1) {
 		write.citeShard(db, sid, archTrait1.id);
 	}
-	write.citeShard(db, earlyShardIds1[1], archTrait2.id);
-	write.citeShard(db, earlyShardIds1[2], archTrait3.id);
+	write.citeShard(db, earlyShardIds1[1] as number, archTrait2.id);
+	write.citeShard(db, earlyShardIds1[2] as number, archTrait3.id);
 
 	// First level-up: consolidate traits 1+2, carry trait 3
 	write.levelUp(

@@ -149,7 +149,21 @@ let iter db sql params visit =
         visit row
       done)
 
-let run db sql params = with_statement db sql params (fun row -> ignore (step row))
+(* {1 Patience} *)
+
+(** Has writes wait for other processes, up to [timeout] milliseconds; for connections that souls
+    opened itself. *)
+let be_patient db ~timeout = db.patience <- Some timeout
+
+let patiently db act =
+  match db.patience with
+  | Some timeout when sqlite_idle db.handle -> Patience.run (exec db) ~timeout act
+  | _ -> act ()
+
+(* {1 Writing} *)
+
+let run db sql params =
+  patiently db (fun () -> with_statement db sql params (fun row -> ignore (step row)))
 
 let insert db sql params =
   run db sql params;
@@ -160,10 +174,6 @@ let change db sql params =
   changes db.handle
 
 (* {1 Transactions} *)
-
-(** Has write transactions wait for other processes, up to [timeout] milliseconds; for connections
-    that souls opened itself. *)
-let be_patient db ~timeout = db.patience <- Some timeout
 
 (** Commits when [body] answers [true], else rolls back, as any exception does; nested calls use
     savepoints. *)
@@ -177,10 +187,7 @@ let attempt db body =
       exec db ("RELEASE SAVEPOINT " ^ savepoint))
   in
   if depth > 0 then exec db ("SAVEPOINT " ^ savepoint)
-  else (
-    match db.patience with
-    | Some timeout -> Patience.run (exec db) ~timeout "BEGIN IMMEDIATE"
-    | None -> exec db "BEGIN IMMEDIATE");
+  else patiently db (fun () -> exec db "BEGIN IMMEDIATE");
   db.depth <- depth + 1;
   match
     let keep = body () in

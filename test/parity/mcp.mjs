@@ -8,6 +8,8 @@ import { join, resolve } from 'node:path';
 
 const [candidate, reference] = process.argv.slice(2, 4).map((path) => resolve(path));
 const frozen = new URL('./frozen_clock.mjs', import.meta.url).pathname;
+const { FROZEN_CLOCK } = process.env;
+const frozenLibrary = FROZEN_CLOCK ? resolve(FROZEN_CLOCK) : '';
 const meta = {
 	'io.modelcontextprotocol/protocolVersion': '2026-07-28',
 	'io.modelcontextprotocol/clientCapabilities': {},
@@ -122,8 +124,8 @@ for (const [label, db] of [
 				HOME: cwd,
 				TZ: 'UTC',
 				SOULS_TEST_NOW: '1780000000000',
-				DYLD_INSERT_LIBRARIES: process.env.FROZEN_CLOCK ?? '',
-				LD_PRELOAD: process.env.FROZEN_CLOCK ?? '',
+				DYLD_INSERT_LIBRARIES: frozenLibrary,
+				LD_PRELOAD: frozenLibrary,
 			},
 		});
 		rmSync(cwd, { recursive: true });

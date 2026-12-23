@@ -1,7 +1,6 @@
+import type { LevelUpPlan } from '@ghostpaw/souls';
+import { read, write } from '@ghostpaw/souls';
 import { useState } from 'preact/hooks';
-import type { LevelUpPlan } from '../../levels/types.ts';
-import * as read from '../../read.ts';
-import * as write from '../../write.ts';
 import { ConfirmDialog } from '../components/confirm_dialog.tsx';
 import { Panel } from '../components/panel.tsx';
 import { useDb, useLiveData } from '../hooks.ts';

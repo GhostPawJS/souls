@@ -1,13 +1,10 @@
 import { readFileSync } from 'node:fs';
-import { soulsSkills } from '../../src/skills/skill_registry.ts';
-import { soulsSkillSpec } from '../../src/surface/souls_skill_spec.ts';
-import { soulsSurfaceTools } from '../../src/surface/souls_surface_tools.ts';
+import { skills, tools } from '@ghostpaw/souls';
 
 const pkg = JSON.parse(readFileSync(new URL('../../package.json', import.meta.url), 'utf8'));
 export const config = {
 	slug: 'souls',
-	skill: soulsSkillSpec,
-	workflows: soulsSkills,
+	workflows: skills.soulsSkills,
 	manifest: {
 		name: 'ghostpaw-souls',
 		version: pkg.version,
@@ -49,5 +46,5 @@ export const mcpbSpec = {
 			default: `\${HOME}/.ghostpaw/souls.db`,
 		},
 	},
-	tools: soulsSurfaceTools.map(({ name, description }) => ({ name, description })),
+	tools: tools.soulsTools.map(({ name, description }) => ({ name, description })),
 };

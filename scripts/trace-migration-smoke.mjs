@@ -3,7 +3,7 @@ import { createHash } from 'node:crypto';
 import { existsSync, readFileSync } from 'node:fs';
 import { resolve } from 'node:path';
 import { DatabaseSync } from 'node:sqlite';
-import { read, write } from '../dist/index.js';
+import { initSoulsTables, read, write } from '../dist/index.js';
 
 // Only operate on the explicit operator-provided copy. Never infer a database path.
 const path = process.argv[2];
@@ -11,7 +11,11 @@ if (!path || process.argv.length !== 3 || !existsSync(path))
 	throw new Error('Usage: node scripts/trace-migration-smoke.mjs <path-to-db-copy>');
 const hash = () => createHash('sha256').update(readFileSync(path)).digest('hex');
 const beforeHash = hash();
-const { openSoulsDb } = await import('../src/surface/open_souls_db.ts');
+const openSoulsDb = () => {
+	const db = new DatabaseSync(path);
+	initSoulsTables(db);
+	return db;
+};
 const raw = new DatabaseSync(path, { readOnly: true });
 const version = raw.prepare('PRAGMA schema_version').get().schema_version;
 const tables = raw
@@ -25,7 +29,7 @@ const dump = (db) =>
 	);
 const before = dump(raw);
 raw.close();
-let db = await openSoulsDb(path);
+let db = openSoulsDb();
 const now = Date.now();
 const souls = read.listSouls(db);
 for (const soul of souls) {
@@ -45,7 +49,7 @@ assert.equal(db.prepare('PRAGMA schema_version').get().schema_version, version);
 assert.equal(hash(), beforeHash);
 db.close();
 assert.equal(hash(), beforeHash);
-db = await openSoulsDb(path);
+db = openSoulsDb();
 assert.ok(souls.length, 'A synthetic trace needs at least one active soul in this DB copy');
 const trace = write.recordTrace(db, {
 	text: 'Migration smoke verification',
@@ -56,7 +60,7 @@ assert.deepEqual(dump(db), before);
 const migratedVersion = db.prepare('PRAGMA schema_version').get().schema_version;
 db.close();
 const migratedHash = hash();
-db = await openSoulsDb(path);
+db = openSoulsDb();
 assert.equal(db.prepare('PRAGMA schema_version').get().schema_version, migratedVersion);
 assert.deepEqual(dump(db), before);
 db.close();

@@ -1,4 +1,4 @@
-import * as read from '../../read.ts';
+import { read } from '@ghostpaw/souls';
 import { EmptyState } from '../components/empty_state.tsx';
 import { Explainer } from '../components/explainer.tsx';
 import { SoulCard } from '../components/soul_card.tsx';

@@ -26,10 +26,11 @@ export function matchRoute(current: string, pattern: string): Record<string, str
 
 	const params: Record<string, string> = {};
 	for (let i = 0; i < patternParts.length; i++) {
-		const pp = patternParts[i];
+		const pp = patternParts[i] ?? '';
+		const value = currentParts[i] ?? '';
 		if (pp.startsWith(':')) {
-			params[pp.slice(1)] = currentParts[i];
-		} else if (pp !== currentParts[i]) {
+			params[pp.slice(1)] = value;
+		} else if (pp !== value) {
 			return null;
 		}
 	}

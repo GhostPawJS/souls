@@ -1,4 +1,4 @@
-import type { LevelRecord } from '../../levels/types.ts';
+import type { LevelRecord } from '@ghostpaw/souls';
 import { relativeAge } from '../format.ts';
 import { Badge, LevelBadge } from './badge.tsx';
 

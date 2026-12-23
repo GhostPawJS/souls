@@ -1,8 +1,6 @@
+import type { ShardRecord, TraitRecord } from '@ghostpaw/souls';
+import { read, write } from '@ghostpaw/souls';
 import { useState } from 'preact/hooks';
-import * as read from '../../read.ts';
-import type { ShardRecord } from '../../shards/types.ts';
-import type { TraitRecord } from '../../traits/types.ts';
-import * as write from '../../write.ts';
 import { Explainer } from '../components/explainer.tsx';
 import { Panel } from '../components/panel.tsx';
 import { useDb } from '../hooks.ts';
@@ -33,7 +31,7 @@ export function RefineActions({ soulId }: RefineActionsProps) {
 
 	const handleAdd = () => {
 		try {
-			const _t = write.addTrait(db, soulId, { principle, provenance });
+			write.addTrait(db, soulId, { principle, provenance });
 			const profile = read.getSoulProfile(db, soulId);
 			toast(
 				`Added trait to ${soul?.name ?? 'soul'}. ${profile.activeTraitCount} of ${profile.traitLimit} active trait slots used.`,

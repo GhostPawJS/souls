@@ -1,7 +1,6 @@
+import type { CrystallizationRecord, MaintenanceResult } from '@ghostpaw/souls';
+import { read } from '@ghostpaw/souls';
 import { useState } from 'preact/hooks';
-import type { MaintenanceResult } from '../../maintenance.ts';
-import * as read from '../../read.ts';
-import type { CrystallizationRecord } from '../../shards/types.ts';
 import { ConditionCheck } from '../components/condition_check.tsx';
 import { EmptyState } from '../components/empty_state.tsx';
 import { Explainer } from '../components/explainer.tsx';
