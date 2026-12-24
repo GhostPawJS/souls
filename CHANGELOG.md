@@ -15,7 +15,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Linux and macOS binaries are native executables of about 5 MB with SQLite built in. Linux binaries are static and also run on Alpine and other musl systems without `tzdata`, as all time zones are built in. The Windows binary still embeds Node.js.
 - Dropping shards, readiness checks, soul profiles and trace statistics no longer slow down with the square of the number of pending shards.
 - The cost of a drop, a readiness check, a rendered prompt and the shard counts of a soul depends on the shards of that soul, no longer on those of all souls.
-- A `null` input, or `null` where text or a list is required, raises `SoulsValidationError` instead of a `TypeError`. Text in place of a list is refused as well; before, each of its letters counted.
+- A `null` input, or `null` where text or a list is required, raises `SoulsValidationError` instead of a `TypeError`. Text in place of a list is refused as well; before, each of its letters counted. So is a `Set` or another iterable, which some filters took although the types ask for an array.
 - Bundle sizes grow by a third to a half.
 - Building from source needs opam with OCaml 5.4, dune and Melange.
 
