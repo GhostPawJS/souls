@@ -463,6 +463,8 @@ let%test_unit "a signal handler may raise at any time [budget 5s: hundreds of ti
   Souls.close db
 
 let%test_unit "nothing mistakes a caller's timeout for an answer [budget 20s: thousands of timeouts]" =
+  (* Defined in a function, it has no module in its name. *)
+  let exception Timeout in
   let db = Souls.open_ ":memory:" in
   let soul = reviewer db in
   for n = 1 to 60 do
