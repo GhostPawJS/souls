@@ -168,7 +168,8 @@ let dirname path =
 let rec make_directory path =
   (* Whatever went wrong, another process may have created it meanwhile. *)
   let attempt () = match mkdir path with "" -> None | _ when kind path = 2 -> None | code -> Some code in
-  match attempt () with
+  (* The system would stop reading at the NUL; Node has this code for it. *)
+  match if String.contains path '\000' then Some "ERR_INVALID_ARG_VALUE" else attempt () with
   | Some "ENOENT" when dirname path <> path -> (
       match make_directory (dirname path) with None -> attempt () | failure -> failure)
   | outcome -> outcome

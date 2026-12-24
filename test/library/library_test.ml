@@ -328,6 +328,16 @@ let%test_unit "an answer may be announced early and end with trailers" =
              check "one entry" ((refresh db).entries_written = 1);
              check "its own tag" ((List.hd (Souls.Ether.sources db)).etag = Some "\"real\""))))
 
+let%test_unit "a path with a NUL is refused, and no other file is made or read for it" =
+  let folder = Filename.temp_dir "souls-library" "" in
+  let path = Filename.concat folder "a" in
+  let refused = function Souls.Refused _ -> true | _ -> false in
+  fails refused (fun () -> Souls.open_ (path ^ "\000b"));
+  fails (is_error Usage) (fun () -> Souls.open_ (path ^ "\000b/c"));
+  fails refused (fun () -> Souls.Ether.open_ (path ^ "\000b"));
+  check "nothing was made" (Sys.readdir folder = [||]);
+  Sys.rmdir folder
+
 let%test_unit "a database may be closed twice, also within with_open" =
   Souls.with_open ":memory:" (fun db ->
       Souls.close db;

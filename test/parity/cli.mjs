@@ -486,7 +486,13 @@ if (commands === 'fixed') {
 		compare(['render', '1'], '', { GHOSTPAW_SOULS_DB: db });
 	}
 	// Errors about URLs have a class of their own in Node.js, which only `call` shows.
-	for (const db of ['file://host/x.db', 'file:///nope%2Fx.db', 'file://localhost/dev/null/x.db'])
+	for (const db of [
+		'file://host/x.db',
+		'file:///nope%2Fx.db',
+		'file://localhost/dev/null/x.db',
+		'file:///dev/null%00x',
+		'file:///nope%00/x.db',
+	])
 		compare(['soul', 'list'], '', { GHOSTPAW_SOULS_DB: db });
 	for (const [args, input] of story) compare(args, input, { GHOSTPAW_SOULS_DB: 'story.db' });
 	if (!RECORD) compare(['--db', pathToFileURL(join(root, 'shared x.db')).href, 'soul', 'list']);

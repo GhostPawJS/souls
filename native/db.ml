@@ -38,6 +38,9 @@ type t = {
 
 (** Opens a file for writing, or for reading if that is all it allows, and creates it if need be. *)
 let open_ path =
+  (* SQLite would stop reading there and open another file. The words are those of Node. *)
+  if String.contains path '\000' then
+    Fault.other {|The "path" argument must be a string, Uint8Array, or URL without null bytes.|};
   { handle = sqlite_open path; statements = Hashtbl.create 32; depth = 0; patience = None; is_open = true }
 
 let is_open db = db.is_open
