@@ -171,6 +171,7 @@ let patiently db act =
 (* {1 Writing} *)
 
 let run db sql params =
+  if db.depth > 0 && sqlite_idle db.handle then Nesting.refuse_rest ();
   patiently db (fun () -> with_statement db sql params (fun row -> ignore (step row)))
 
 let insert db sql params =

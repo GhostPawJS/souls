@@ -20,7 +20,7 @@
     The same engine is behind the [ghostpaw-souls] command line and npm package, and all of them may
     use a database at the same time. Times are milliseconds since 1970; [now] defaults to the clock.
     Every function may raise the exceptions below. An exception from a signal handler, such as a
-    timeout, undoes the write it interrupts and leaves the connection as usable as before.Define an
+    timeout, undoes the write it interrupts and leaves the connection as usable as before. Define an
     exception of your own for that: [Failure], [Not_found] and the other predefined ones can be
     mistaken for errors of OCaml. *)
 
