@@ -188,3 +188,25 @@ test('what is switched off with a condition is left out', () => {
 	assert.deepEqual(ether.search(db, 'tea', { category: off, sourceId: off }), []);
 	db.close();
 });
+
+test('a time that could not be read back changes nothing', () => {
+	const db = memory();
+	write.addTrait(db, 1, { principle: 'Brew slowly', provenance: 'Tea' });
+	const stored = () =>
+		['souls', 'soul_traits', 'soul_shards', 'shard_citations'].map((name) =>
+			db.prepare(`SELECT * FROM ${name}`).all(),
+		);
+	const before = stored();
+	const now = 1.7e18; // in nanoseconds
+	const bo = { name: 'Bo', essence: 'E', description: 'D' };
+	for (const late of [
+		() => write.createSoul(db, { ...bo, now }),
+		() => write.retireSoul(db, 1, { now }),
+		() => write.stampAttuned(db, 1, { now }),
+		() => write.revertTrait(db, 1, { now }),
+		() => write.citeShard(db, 1, 1, { now }),
+	]) {
+		assert.throws(late, /too large to be represented as a JavaScript number: 1700000000000000000/);
+		assert.deepEqual(stored(), before);
+	}
+});

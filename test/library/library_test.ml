@@ -59,6 +59,15 @@ let%test_unit "souls are created, found, put to rest and brought back" =
       let back = Souls.Soul.awaken db ~now ~name:"Critic" soul.id in
       check "back" (back.name = "Critic" && back.deleted_at = None))
 
+let%test_unit "a time that Node.js could not read is not stored" =
+  with_db (fun db ->
+      let late = 1.7e18 and known = (reviewer db).id in
+      let is_refused = function Souls.Storage _ | Souls.Error _ | Souls.Refused _ -> true | _ -> false in
+      fails is_refused (fun () ->
+          ignore (Souls.Soul.create db ~now:late ~name:"Late" ~essence:"E" ~description:"D" ()));
+      fails is_refused (fun () -> ignore (Souls.Soul.stamp_attuned db ~now:late known));
+      check "only who was known" (List.map (fun (s : Souls.Soul.t) -> s.id) (Souls.Soul.list db) = [ known ]))
+
 let%test_unit "shards back traits, and history keeps what changed" =
   with_db (fun db ->
       let soul = reviewer db in

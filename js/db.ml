@@ -127,7 +127,13 @@ let patiently db act =
 
 (* {1 Writing} *)
 
-let execute db sql params = patiently db (fun () -> with_statement db sql params step)
+let number_of : param -> float = [%mel.raw "value => typeof value === 'number' ? value : 0"]
+let demand_exact params = List.iter (fun value -> Exact.demand (number_of value)) params
+
+let execute db sql params =
+  demand_exact params;
+  patiently db (fun () -> with_statement db sql params step)
+
 let run db sql params = ignore (execute db sql params)
 let insert db sql params = to_number (last_rowid (execute db sql params))
 let change db sql params = to_number (changes (execute db sql params))

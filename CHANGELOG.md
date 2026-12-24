@@ -18,6 +18,7 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - A `null` input, or `null` where text or a list is required, raises `SoulsValidationError` instead of a `TypeError`. Text in place of a list is refused as well; before, each of its letters counted. So is a `Set` or another iterable, which some filters took although the types ask for an array.
 - Bundle sizes grow by a third to a half.
 - Building from source needs opam with OCaml 5.4, dune and Melange.
+- A `now` beyond 2^53, such as a time in nanoseconds, is refused before anything is written. 0.6.3 often stored it and could not read that table afterwards.
 
 ### Fixed
 
