@@ -8,7 +8,7 @@ external fill_streams : unit -> unit = "souls_fill_streams" [@@noalloc]
 external isatty : int -> bool = "souls_isatty" [@@noalloc]
 external user_home : unit -> string = "souls_user_home"
 
-external kind : string -> int = "souls_file_kind" [@@noalloc]
+external stat : string -> int = "souls_file_kind" [@@noalloc]
 external mkdir : string -> string = "souls_mkdir"
 
 (** Writes everything, waiting for a slow reader; answers the system's complaint or "". *)
@@ -34,6 +34,11 @@ external random : int -> string = "souls_random"
 let _ : exn -> string = Fault.message
 
 let build () = { variant = "binary"; target = Target.name }
+
+(** 0 for nothing, 2 for a directory, another positive number for a file, and -1 if there is no
+    telling. The system would stop reading at a NUL and look at another file. *)
+let kind path = if String.contains path '\000' then -1 else stat path
+
 let env name = Option.map Unicode.of_bytes (Sys.getenv_opt name)
 let argv () = List.map Unicode.of_bytes (List.tl (Array.to_list Sys.argv))
 let exists path = kind path > 0
@@ -176,9 +181,13 @@ let rec make_directory path =
 
 (** The path that a [file:] URL names. *)
 let path_of_url url =
-  let rest = String.sub url 5 (String.length url - 5) in
+  (* A URL has no line breaks or tabs, and no control characters or spaces at its end. *)
+  let is_kept c = c <> '\n' && c <> '\r' && c <> '\t' in
+  let url = String.of_seq (Seq.filter is_kept (String.to_seq url)) in
+  let rec length at = if at > 5 && url.[at - 1] <= ' ' then length (at - 1) else at in
+  let rest = String.sub url 5 (length (String.length url) - 5) in
   let until stop text = match String.index_opt text stop with Some at -> String.sub text 0 at | None -> text in
-  let rest = until '?' (until '#' rest) in
+  let rest = String.map (function '\\' -> '/' | c -> c) (until '?' (until '#' rest)) in
   let host, path =
     if String.starts_with ~prefix:"//" rest then
       match String.index_from_opt rest 2 '/' with
@@ -188,18 +197,27 @@ let path_of_url url =
   in
   if host <> "" && String.lowercase_ascii host <> "localhost" then
     Fault.other ({|File URL host must be "localhost" or empty on |} ^ Target.system);
-  let hex at = int_of_string_opt ("0x" ^ String.sub path at 2) in
+  let path = normalize ("/" ^ path) in
+  let digit at =
+    if at >= String.length path then Fault.other "URI malformed"
+    else
+      match path.[at] with
+      | '0' .. '9' as c -> Char.code c - 48
+      | 'a' .. 'f' | 'A' .. 'F' -> (Char.code path.[at] land 7) + 9
+      | _ -> Fault.other "URI malformed"
+  in
+  if Text.contains (String.lowercase_ascii path) "%2f" then
+    Fault.other "File URL path must not include encoded / characters";
   let decoded = Buffer.create (String.length path) in
   let rec decode at =
     if at < String.length path then
-      match if path.[at] = '%' && at + 2 < String.length path then hex (at + 1) else None with
-      | Some 0x2f -> Fault.other "File URL path must not include encoded / characters"
-      | Some code ->
-          Buffer.add_char decoded (Char.chr code);
-          decode (at + 3)
-      | None ->
-          Buffer.add_char decoded path.[at];
-          decode (at + 1)
+      if path.[at] = '%' then (
+        Buffer.add_char decoded (Char.chr ((16 * digit (at + 1)) + digit (at + 2)));
+        decode (at + 3))
+      else (
+        Buffer.add_char decoded path.[at];
+        decode (at + 1))
   in
   decode 0;
-  normalize ("/" ^ Buffer.contents decoded)
+  let decoded = Buffer.contents decoded in
+  if String.is_valid_utf_8 decoded then normalize decoded else Fault.other "URI malformed"

@@ -229,6 +229,16 @@ let%test_unit "souls are published between markers and compared" =
                ~options:{ Souls.Publication.plain with commitments = Some Open } soul.id
             = Souls.Soul.render db soul.id)))
 
+let%test_unit "nothing is published to a path with a NUL" =
+  with_db (fun db ->
+      let soul = reviewer db in
+      let folder = Filename.temp_dir "souls-library" "" in
+      let target = { Souls.Publication.alone with into = Some (Filename.concat folder "new\000x") } in
+      fails (is_error Usage) (fun () -> Souls.Publication.prepare db soul.id target);
+      fails (is_error Usage) (fun () -> Souls.Publication.publish db soul.id target);
+      check "nothing was made" (Sys.readdir folder = [||]);
+      Sys.rmdir folder)
+
 let%test_unit "settings, tools, transactions and errors" =
   with_db (fun db ->
       Souls.Config.set db "strict" "true";

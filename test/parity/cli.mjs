@@ -492,6 +492,9 @@ if (commands === 'fixed') {
 		'file://localhost/dev/null/x.db',
 		'file:///dev/null%00x',
 		'file:///nope%00/x.db',
+		'file:///nope%zz.db',
+		'file:///nope%2',
+		'file:///nope%FF.db',
 	])
 		compare(['soul', 'list'], '', { GHOSTPAW_SOULS_DB: db });
 	for (const [args, input] of story) compare(args, input, { GHOSTPAW_SOULS_DB: 'story.db' });
