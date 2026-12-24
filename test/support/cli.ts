@@ -3,7 +3,9 @@
  * `SOULS_CLI` selects the program, so one suite covers the npm build and the native binary.
  */
 import { spawn } from 'node:child_process';
-import { resolve as absolute } from 'node:path';
+import { mkdtempSync, rmSync } from 'node:fs';
+import { tmpdir } from 'node:os';
+import { resolve as absolute, join } from 'node:path';
 import type { Readable, Writable } from 'node:stream';
 import { fileURLToPath } from 'node:url';
 import type { SharedSoulsDb } from './db.ts';
@@ -22,6 +24,11 @@ export const [command, ...prefix] = (isNative ? [program] : [process.execPath, p
 /** Reason to skip tests that pin the clock: nothing can be loaded into a static executable. */
 export const clockIsFixed =
 	process.env.SOULS_CLI_STATIC !== undefined && 'a static executable has only the real clock';
+
+// A command without a database would take the one of whoever runs the tests.
+const home = mkdtempSync(join(tmpdir(), 'souls-home-'));
+process.once('exit', () => rmSync(home, { recursive: true, force: true }));
+const own = { HOME: home, GHOSTPAW_SOULS_DB: undefined };
 
 export interface CliOptions {
 	input?: string | Uint8Array;
@@ -51,7 +58,7 @@ export function runCli(args: readonly string[], options: CliOptions = {}): Promi
 	return new Promise((resolve, reject) => {
 		const child = spawn(command, [...prefix, ...args], {
 			cwd,
-			env: { ...process.env, ...(now === undefined ? {} : frozen(now)), ...env },
+			env: { ...process.env, ...own, ...(now === undefined ? {} : frozen(now)), ...env },
 			stdio: ['pipe', stdout, 'pipe'],
 		});
 		const result: CliResult = { code: null, out: '', err: '' };

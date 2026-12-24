@@ -4,6 +4,7 @@ import { test } from 'node:test';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
 import {
+	ether,
 	initSoulsTables,
 	isSoulsError,
 	read,
@@ -168,5 +169,22 @@ test('ids beyond 32 bits stay whole in lists of ids', () => {
 	const { shard } = write.dropShard(db, { content: 'Far tea', source: 's', soulIds: [1, id] });
 	assert.deepEqual(shard.soulIds, [1, id]);
 	assert.deepEqual(read.listShards(db, { soulId: id })[0]?.soulIds, [1, id]);
+	db.close();
+});
+
+test('what is switched off with a condition is left out', () => {
+	const db = memory();
+	const off = false as never;
+	assert.doesNotMatch(read.renderSoul(db, 1, { traces: off }), /commitments/);
+	assert.match(read.renderSoul(db, 1, { traces: 'open' }), /commitments/);
+	const { text, exists } = read.renderPublication(db, 1, { traces: off, into: off });
+	assert.doesNotMatch(text, /commitments/);
+	assert.equal(exists, false);
+	const souls = [{ soulId: 1, role: 'owner' as const }];
+	assert.equal(write.recordTrace(db, { text: 'Rinse', souls, settle: off }).state, 'open');
+	assert.equal(read.formatEvidence(db, 1, { query: off }).pendingCount, 1);
+	ether.initEtherTables(db);
+	assert.equal(ether.countEntries(db, off), 0);
+	assert.deepEqual(ether.search(db, 'tea', { category: off, sourceId: off }), []);
 	db.close();
 });

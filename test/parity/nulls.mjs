@@ -2,7 +2,8 @@
 // A call may fail with another error than in 0.6.3, but it must fail there and only there, and
 // leave the same rows. One known difference: 0.6.3 wrote a file with the marker "null", but noted
 // "souls" in its table.
-//   node test/parity/nulls.mjs <candidate dist> <reference dist>
+// Other values can be given as JSON; `[false,0]` shows where 0.6.3 asked for truth.
+//   node test/parity/nulls.mjs <candidate dist> <reference dist> [values]
 import { mkdtempSync, readdirSync, readFileSync, rmSync, writeFileSync } from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join, resolve } from 'node:path';
@@ -11,6 +12,7 @@ import { pathToFileURL } from 'node:url';
 import { call, isSame } from '../support/replay.ts';
 import { rows } from './database.mjs';
 
+const values = process.argv[4] ? JSON.parse(process.argv[4]) : [null, undefined];
 const NOW = 1_790_000_000_000;
 const DAY = 86_400_000;
 Date.now = () => NOW;
@@ -360,7 +362,7 @@ const clean = () => {
 let count = 0;
 const found = new Map();
 for (const [group, name, args, fields = ''] of calls)
-	for (const odd of [null, undefined])
+	for (const odd of values)
 		for (const [index, arg] of args.entries())
 			for (const [path, changed] of variants(arg, odd, fields.split(' ').filter(Boolean))) {
 				count++;

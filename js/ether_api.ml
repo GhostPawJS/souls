@@ -43,9 +43,8 @@ let register db source =
 
 let countEntries db source_id =
   Json.int
-    (match Input.text "id" (Json.record [ ("id", source_id) ]) with
-    | None | Some "" -> Ether.count db
-    | Some source_id -> Ether.count db ~source_id)
+    (Ether.count db
+       ?source_id:(if Json.is_truthy source_id then Some (Json.to_text source_id) else None))
 
 let tags = Json.list text
 
@@ -98,8 +97,8 @@ let search db query options =
           ("rank", num f.rank);
         ])
     (Ether.search db query
-       ?source_id:(Input.text "sourceId" options)
-       ?category:(Input.text "category" options)
+       ?source_id:(Input.chosen "sourceId" Json.to_text options)
+       ?category:(Input.chosen "category" Json.to_text options)
        ?limit:(Input.number "limit" options))
 
 let manifest db entry options =

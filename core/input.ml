@@ -8,6 +8,11 @@ let field name decode input =
   let value = get input name in
   if Json.is_nullish value then None else Some (decode value)
 
+(** A field that anything falsy leaves out, as in [wants_it && "open"]. *)
+let chosen name decode input =
+  let value = get input name in
+  if Json.is_truthy value then Some (decode value) else None
+
 (** A field that [null] does not leave out, but gives a wrong value: a filter that nothing passes, or
     a text that is refused. *)
 let strict_field name decode input =
@@ -158,7 +163,7 @@ let shard input : Drop.input =
 let report input : Evidence.options =
   let default = Evidence.defaults in
   {
-    query = text "query" input;
+    query = chosen "query" Json.to_text input;
     tags = texts "tags" input;
     expiry_days = strict_field "shardExpiryDays" Json.to_number input;
     stale_days = number "staleDays" input;
@@ -179,10 +184,9 @@ let prompt input : Publication.options =
     order = (if text "order" input = Some "density" then Density else Citations);
     include_provenance = is_set "includeProvenance" input;
     commitments =
-      (match text "traces" input with
-      | None | Some "" -> None
-      | Some "due" -> Some Due
-      | Some _ -> Some Open);
+      chosen "traces"
+        (fun value : Publication.commitments -> if words value = "due" then Due else Open)
+        input;
     now = number "now" input;
   }
 
@@ -191,7 +195,7 @@ let marker value =
 
 let target input : Publication.target =
   {
-    into = text "into" input;
+    into = chosen "into" Json.to_text input;
     marker = marker (get input "marker");
     budget =
       strict_field "budget"
@@ -237,7 +241,7 @@ let trace ?(soul = "soulId") input : Trace_change.input =
     supersedes = int "supersedes" input;
     merged_from = ints "mergedFrom" input;
     reason = said "reason" input;
-    settlement = field "settle" (settlement ~around:input) input;
+    settlement = chosen "settle" (settlement ~around:input) input;
     is_import = is_set "import" input;
   }
 

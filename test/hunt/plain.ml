@@ -53,7 +53,7 @@ let readiness shards (options : Readiness.options) =
   let widest = List.fold_left (fun most pair -> Float.max most (apart pair)) 0. pairs in
   let is_native shard = shard.occurred >= shard.inserted in
   let is_spread ((a, b) as pair) =
-    apart pair >= distance && ((is_native a && is_native b) || a.source <> b.source)
+    distance = 0. || (apart pair >= distance && ((is_native a && is_native b) || a.source <> b.source))
   in
   let all = Array.of_list shards in
   let clusters =
