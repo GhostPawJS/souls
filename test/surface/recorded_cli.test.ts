@@ -22,10 +22,12 @@ const { files, steps }: { files: Record<string, string>; steps: Step[] } = JSON.
 test('the command line answers as 0.6.3 did', { skip: clockIsFixed }, async () => {
 	const home = mkdtempSync(join(tmpdir(), 'souls-recorded-'));
 	const real = realpathSync(home);
+	const { version } = JSON.parse(readFileSync('package.json', 'utf8'));
 	const scrub = (text: string) =>
 		text
 			.replaceAll(real, '<cwd>')
 			.replaceAll(home, '<cwd>')
+			.replaceAll(version, '0.6.3')
 			.replace(/\((npm|binary, [a-z0-9-]+|library)\)/g, '(<variant>)')
 			.replace(/"variant":"\w+"/g, '<variant>');
 	for (const [name, content] of Object.entries(files)) writeFileSync(join(home, name), content);

@@ -39,6 +39,22 @@ let%test_unit "a full database keeps nothing of a batch" =
       Hunt.Unit.check message (Text.contains message "full");
       Hunt.Unit.check "nothing" (Sample.count db "(SELECT COUNT(*) FROM soul_shards)" = 0))
 
+let%test_unit "after SQLite has ended a transaction, nothing more is stored" =
+  Sample.with_db (fun db ->
+      (* A full disk, for one, ends all of it at once. The trigger does the same. *)
+      Db.exec db
+        "CREATE TABLE items(x); CREATE TRIGGER full BEFORE INSERT ON items WHEN NEW.x = 2 BEGIN SELECT \
+         RAISE(ROLLBACK, 'disk is full'); END";
+      let store x =
+        ignore
+          (refused (fun () ->
+               Db.transaction db (fun () ->
+                   Db.exec db (Printf.sprintf "INSERT INTO items VALUES (%d)" x))))
+      in
+      let message = refused (fun () -> Db.transaction db (fun () -> List.iter store [ 1; 2; 3 ])) in
+      Hunt.Unit.check "refused" (message <> "");
+      Hunt.Unit.check "nothing" (Sample.count db "(SELECT COUNT(*) FROM items)" = 0))
+
 let%test_unit "a damaged search index is an error, not an empty result" =
   Sample.with_db (fun db ->
       let soul = Sample.soul db "Fox" in
