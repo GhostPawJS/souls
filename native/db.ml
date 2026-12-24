@@ -22,6 +22,7 @@ external int : row -> col -> int = "souls_col_int" [@@noalloc]
 external real : row -> (col[@untagged]) -> (float[@unboxed]) = "souls_no_bytecode" "souls_col_real" [@@noalloc]
 external text : row -> col -> string = "souls_col_text"
 external is_null : row -> col -> bool = "souls_col_null" [@@noalloc]
+external column_type : row -> col -> int = "souls_col_type" [@@noalloc]
 
 type cached = { mutable statement : statement; mutable busy : bool }
 
@@ -75,13 +76,21 @@ let of_text_opt = function Some value -> Text value | None -> Null
 let of_int_opt = function Some value -> Integer value | None -> Null
 let of_real_opt = function Some value -> Real value | None -> Null
 let col index _name : col = index
+
+(** As in Node.js, an integer that a float does not hold exactly is an error. What is written is read
+    back at once, so this keeps numbers out of a file that the npm package could not read. *)
+let real row col =
+  let number = real row col in
+  if Float.abs number > 9007199254740991. && column_type row col = 1 then
+    Fault.other ("Value is too large to be represented as a JavaScript number: " ^ text row col);
+  number
+
 let int_opt row col = if is_null row col then None else Some (int row col)
 let real_opt row col = if is_null row col then None else Some (real row col)
 let text_opt row col = if is_null row col then None else Some (text row col)
 
 external column_count : row -> int = "souls_col_count" [@@noalloc]
 external column_name : row -> int -> string = "souls_col_name"
-external column_type : row -> int -> int = "souls_col_type" [@@noalloc]
 
 (** Everything in a row by the names of its columns, for tables whose columns may come in any
     order. *)
