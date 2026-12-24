@@ -1,7 +1,12 @@
-import { ok, rejects, strictEqual } from 'node:assert/strict';
+import { deepStrictEqual, ok, rejects, strictEqual } from 'node:assert/strict';
 import http from 'node:http';
 import { after, describe, it } from 'node:test';
-import { EtherNotFoundError, refreshSource, register as registerSource } from '../support/api.ts';
+import {
+	EtherNotFoundError,
+	EtherParseError,
+	refreshSource,
+	register as registerSource,
+} from '../support/api.ts';
 import { openEther } from '../support/core.ts';
 
 function createServer(
@@ -69,6 +74,35 @@ describe('refreshSource', () => {
 			.prepare(`SELECT name FROM ether_entries WHERE source_id = ?`)
 			.get<{ name: string }>('test-json');
 		strictEqual(row?.name, 'Agent');
+		db.close();
+	});
+
+	it('keeps the entries when prompts have the wrong types', async () => {
+		const good = { agent_name: 'Agent', full_data: { 'System Prompt': 'You are an agent.' } };
+		let prompts: unknown[] = [good];
+		const { url, server } = await createServer((_req, res) => {
+			res.end(JSON.stringify({ prompts }));
+		});
+		servers.push(server);
+		const db = openEther(':memory:');
+		registerSource(db, { id: 'odd', kind: 'github-json', url, label: 'Odd' });
+		await refreshSource(db, 'odd');
+		const names = () => db.prepare('SELECT external_id AS id FROM ether_entries').all();
+		const before = names();
+		for (const wrong of [
+			null,
+			{ ...good, agent_name: 7 },
+			{ ...good, description: 5 },
+			{ ...good, metadata: { original_filename: ['a'] } },
+		]) {
+			prompts = [good, wrong];
+			await rejects(() => refreshSource(db, 'odd'), EtherParseError);
+			deepStrictEqual(names(), before);
+		}
+		// Without a prompt nobody looks at the rest; a number is stored as SQLite writes it.
+		prompts = [7, { agent_name: 7 }, { ...good, metadata: { original_filename: 5 } }];
+		strictEqual((await refreshSource(db, 'odd')).entriesWritten, 1);
+		deepStrictEqual({ ...names()[0] }, { id: '5.0' });
 		db.close();
 	});
 

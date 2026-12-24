@@ -3,7 +3,14 @@ import { DatabaseSync } from 'node:sqlite';
 import { test } from 'node:test';
 import { setFlagsFromString } from 'node:v8';
 import { runInNewContext } from 'node:vm';
-import { initSoulsTables, read, SoulsValidationError, tools, write } from '@ghostpaw/souls';
+import {
+	initSoulsTables,
+	isSoulsError,
+	read,
+	SoulsValidationError,
+	tools,
+	write,
+} from '@ghostpaw/souls';
 
 const NOW = 1_790_000_000_000;
 
@@ -95,5 +102,71 @@ test('null and NaN are refused with the reason, not taken for something left out
 	assert.equal(read.listShards(db).length, 1);
 	const marker = null as unknown as string;
 	assert.equal(read.diffSoul(db, 1, '-', marker, 'a').markerFound, false);
+	db.close();
+});
+
+test('null finds nothing, where a missing field asks for everything', () => {
+	const db = memory();
+	const none = { soulId: null } as never;
+	const reads = {
+		shards: read.listShards(db, none),
+		page: read.listShardsPage(db, none).items,
+		found: read.searchShards(db, 'tea', none),
+		source: read.listShards(db, { source: null } as never),
+		traces: read.listTraces(db, none).traces,
+		text: read.listTraces(db, { query: null } as never).traces,
+		searched: read.searchTraces(db, { query: 'tea', soulId: null } as never).traces,
+		due: read.dueTraces(db, { soulId: null, now: NOW } as never),
+		revisions: read.getRevisionHistory(db, none),
+		changes: read.getRevisionHistory(db, { traitId: null } as never),
+		sources: read.shardCountsBySource(db, null as never),
+		tags: read.shardCountsByTag(db, null as never),
+		weights: read.traceStats(db, none).weights,
+		traits: read.listTraits(db, 1, { status: null } as never),
+	};
+	for (const [name, found] of Object.entries(reads)) assert.deepEqual(found, [], name);
+	db.close();
+});
+
+test('null where something is required changes nothing', () => {
+	const db = memory();
+	write.addTrait(db, 1, { principle: 'Brew slowly', provenance: 'Tea' });
+	const evidence = { soulId: 1, traitId: 1, principle: 'P', provenance: 'p', shardIds: [1] };
+	const rows = () =>
+		['souls', 'soul_traits', 'soul_revisions', 'soul_traces', 'soul_reviews'].map((table) =>
+			db.prepare(`SELECT * FROM ${table}`).all(),
+		);
+	const before = rows();
+	const refused: Record<string, () => unknown> = {
+		name: () => write.updateSoul(db, 1, { name: null } as never),
+		essence: () => write.updateSoul(db, 1, { essence: null } as never),
+		description: () => write.updateSoul(db, 1, { description: null } as never),
+		update: () => write.updateSoul(db, 1, null as never),
+		principle: () => write.reviseTrait(db, 1, { principle: null } as never),
+		provenance: () => write.reviseTrait(db, 1, { provenance: null } as never),
+		shardIds: () => write.refineWithEvidence(db, { ...evidence, shardIds: null } as never),
+		revision: () => write.refineWithEvidence(db, { ...evidence, expectedRevision: null } as never),
+		roll: () => write.rollTrace(db, 1, null as never),
+		tags: () => write.tagTrace(db, 1, null as never),
+		review: () => write.reviewNoChange(db, 1, null as never),
+		merged: () => write.reviseTrace(db, 1, { mergedFrom: null, reason: 'r' } as never),
+		filter: () => read.listShards(db, { tags: 'tea' } as never),
+		role: () => read.listTraces(db, { role: null } as never),
+		hash: () => read.renderPublication(db, 1, { into: 'none.md', expectHash: null } as never),
+	};
+	for (const [name, run] of Object.entries(refused)) assert.throws(run, isSoulsError, name);
+	assert.deepEqual(rows(), before);
+	db.close();
+});
+
+test('ids beyond 32 bits stay whole in lists of ids', () => {
+	const db = memory();
+	const id = 2 ** 32 + 2;
+	db.prepare(
+		"INSERT INTO souls (id, name, essence, description, created_at, updated_at) VALUES (?, 'Far', 'E', 'D', 1, 1)",
+	).run(id);
+	const { shard } = write.dropShard(db, { content: 'Far tea', source: 's', soulIds: [1, id] });
+	assert.deepEqual(shard.soulIds, [1, id]);
+	assert.deepEqual(read.listShards(db, { soulId: id })[0]?.soulIds, [1, id]);
 	db.close();
 });

@@ -15,16 +15,15 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 - The Linux and macOS binaries are native executables of about 5 MB with SQLite built in. Linux binaries are static and also run on Alpine and other musl systems without `tzdata`, as all time zones are built in. The Windows binary still embeds Node.js.
 - Dropping shards, readiness checks, soul profiles and trace statistics no longer slow down with the square of the number of pending shards.
 - The cost of a drop, a readiness check, a rendered prompt and the shard counts of a soul depends on the shards of that soul, no longer on those of all souls.
+- A `null` input, or `null` where text or a list is required, raises `SoulsValidationError` instead of a `TypeError`. Text in place of a list is refused as well; before, each of its letters counted.
 - Bundle sizes grow by a third to a half.
-- Refreshing the ether catalog inside a transaction of the caller nests in it instead of failing.
 - Building from source needs opam with OCaml 5.4, dune and Melange.
 
 ### Fixed
 
 - Pages of traces with an offset no longer repeat rows for traces with several matching links.
 - A blank trace search always reports the mode `substring`.
-- A catalog source that is JSON `null` raises `EtherParseError` instead of a `TypeError`.
-- `read.diffSoul` treats a `null` marker like a missing one.
+- A catalog source that is JSON `null`, or has prompts of the wrong types, raises `EtherParseError` instead of a `TypeError`. As before, the entries that are there stay.
 - The command line survives a closed stderr.
 - The MCP server opens the database again after a failed attempt.
 - Restored the browser demo build by excluding Node.js crypto and filesystem imports.

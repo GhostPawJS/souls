@@ -8,18 +8,18 @@ let createSoul db input = Codec.soul (Soul.create db (Input.soul input) ~now:(In
 
 let updateSoul db id input =
   Given.with_hidden_warnings Codec.soul
-    (Refine.update db id (Input.changes input) (Input.evidence input))
+    (Refine.update db id (Input.changes (Given.input input)) (Input.evidence input))
 
 let retireSoul db id options = Codec.soul (Soul.retire db id ~now:(Input.now options))
 
 let awakenSoul db id options =
-  Codec.soul (Soul.awaken db id ?name:(Input.text "name" options) ~now:(Input.now options) ())
+  Codec.soul (Soul.awaken db id ?name:(Input.said "name" options) ~now:(Input.now options) ())
 
 let stampAttuned db id options = Codec.soul (Soul.stamp_attuned db id ~now:(Input.now options))
 
 let reviewNoChange db id options =
   Codec.review
-    (Maintenance.review_no_change db id ?reason:(Input.text "reason" options)
+    (Maintenance.review_no_change db id ?reason:(Input.text "reason" (Given.options options))
        ~now:(Input.now options))
 
 let publishSoul db id options =
@@ -36,8 +36,8 @@ let addTrait db soul_id input options =
 
 let reviseTrait db id input =
   Codec.trait
-    (Refine.revise_trait db id ?principle:(Input.text "principle" input)
-       ?provenance:(Input.text "provenance" input)
+    (Refine.revise_trait db id ?principle:(Input.said "principle" (Given.input input))
+       ?provenance:(Input.said "provenance" input)
        (Refine.cause (Input.evidence input))
        ~now:(Input.now input))
 
@@ -55,12 +55,13 @@ let refineWithEvidence db input =
   let action =
     if Input.text "action" input = Some "add" then Refine.Add else Revise (Input.int "traitId" input)
   in
+  let evidence = { (Input.evidence input) with shard_ids = Input.the_ints "shardIds" input } in
   Given.with_hidden_warnings Codec.trait
-    (Refine.with_evidence db (Input.the_id "soulId" input) action
-       ~principle:(Input.the_text "principle" input)
-       ~provenance:(Input.the_text "provenance" input)
-       (Input.evidence input) ?limit:(Input.number "traitLimit" input)
-       ?expected_revision:(Input.number "expectedRevision" input))
+    (Refine.with_evidence db (Input.the_id "soulId" input) action evidence
+       ?principle:(Input.said "principle" input)
+       ?provenance:(Input.said "provenance" input)
+       ?limit:(Input.number "traitLimit" input)
+       ?expected_revision:(Input.strict_field "expectedRevision" Json.to_number input))
 
 let levelUp db soul_id plan options =
   Codec.levelled
@@ -81,14 +82,14 @@ let dropShard db input options =
        ?inserted_at:(Input.number "insertedAt" options))
 
 let dropShards db inputs options =
-  Codec.dropped_all (Drop.many db (List.map Input.shard (Json.items inputs)) (Input.readiness options))
+  Codec.dropped_all (Drop.many db (List.map Input.shard (Input.listed inputs "inputs")) (Input.readiness options))
 
 let citeShard db id trait_id options =
   Shard.cite db id ~trait_id ~now:(Input.now options);
   Codec.shard (Shard.get db id)
 
 let revealShards db ids options =
-  Codec.shards (Shard.reveal db (List.map Json.to_int (Json.items ids)) ~now:(Input.now options))
+  Codec.shards (Shard.reveal db (List.map Json.to_int (Input.listed ids "shardIds")) ~now:(Input.now options))
 
 let fadeExhaustedShards db options =
   Shard.fade_exhausted db ?threshold:(Input.number "fadeCitationThreshold" options)
@@ -97,14 +98,14 @@ let fadeExhaustedShards db options =
 (* {1 Traces} *)
 
 let initTraceTables = Schema.install_traces
-let reason = Input.said "reason"
+let reason options = Input.said "reason" (Given.options options)
 let the_reason options = Option.value (reason options) ~default:""
 let recordTrace db input = Codec.trace (Trace_change.record db (Input.trace input) (Input.context input))
 
 let recordTraceBatch db items =
   Codec.traces
     (Trace_change.record_all db
-       (List.map (fun item () -> (Input.trace item, Input.context item)) (Json.items items)))
+       (List.map (fun item () -> (Input.trace item, Input.context item)) (Input.listed items "items")))
 
 let reviseTrace db id input =
   Codec.trace (Trace_change.revise db id (Input.revision input) (Input.context input))
@@ -112,7 +113,7 @@ let reviseTrace db id input =
 let settleTrace db id input =
   Codec.trace (Trace_change.settle db id (Input.settlement input) (Input.context input))
 
-let rollTrace db id input = Codec.trace (Input.roll db id input)
+let rollTrace db id input = Codec.trace (Input.roll db id (Given.input input))
 
 let linkTraceSoul db id soul_id role options =
   Codec.trace
@@ -124,21 +125,21 @@ let unlinkTraceSoul db id soul_id role options =
     (Trace_change.unlink db id soul_id (Input.role role) ~reason:(the_reason options)
        (Input.context options))
 
-let texts values = List.map Json.to_text (Json.items values)
+let tags values = List.map Json.to_text (Input.listed values "tags")
 
-let tagTrace db id tags options =
+let tagTrace db id names options =
   Codec.trace
-    (Trace_change.tag db id (texts tags) (Input.context options) ?reason:(reason options))
+    (Trace_change.tag db id (tags names) (Input.context options) ?reason:(reason options))
 
-let untagTrace db id tags options =
+let untagTrace db id names options =
   Codec.trace
-    (Trace_change.untag db id (texts tags) ~reason:(the_reason options) (Input.context options))
+    (Trace_change.untag db id (tags names) ~reason:(the_reason options) (Input.context options))
 
 let citeTrace db shard_id id options =
   Codec.cited shard_id
     (Trace_change.cite db ~shard_id id (Input.context options) ?reason:(reason options))
 
 let compactTraces db options =
-  let dry_run = Input.is_set "dryRun" options in
+  let dry_run = Input.is_set "dryRun" (Given.options options) in
   Codec.compaction ~dry_run
     (Trace_change.compact db ~dry_run ~vacuum:(Input.is_set "vacuum" options))

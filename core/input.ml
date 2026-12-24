@@ -2,11 +2,14 @@
 
 let get = Json.get
 
+(** An optional field for which [null] is as good as nothing. Only right where that asks for a
+    default, never where it would widen what is found or hide that something is missing. *)
 let field name decode input =
   let value = get input name in
   if Json.is_nullish value then None else Some (decode value)
 
-(** A field that [null] does not leave out, but gives a wrong value. *)
+(** A field that [null] does not leave out, but gives a wrong value: a filter that nothing passes, or
+    a text that is refused. *)
 let strict_field name decode input =
   let value = get input name in
   if Json.is_undefined value then None else Some (decode value)
@@ -21,8 +24,23 @@ let number name input = field name Json.to_number input
 let int name input = field name Json.to_int input
 let flag name input = field name Json.is_truthy input
 let is_set name input = Json.is_truthy (get input name)
-let texts name input = List.map Json.to_text (Json.items (get input name))
-let ints name input = List.map Json.to_int (Json.items (get input name))
+
+(** The number of something to look for. In JavaScript [null] stays what it is, and finds nothing. *)
+let wanted name input = strict_field name Json.to_int input
+
+(** The values of a field that has to be a list. *)
+let listed value name =
+  if Json.is_array value then Json.items value
+  else Fault.raise_ Validation (name ^ " must be a list")
+
+(** An optional list. Anything else is refused, as a filter that is ignored would find too much. *)
+let items name input =
+  let value = get input name in
+  if Json.is_nullish value then [] else listed value name
+
+let texts name input = List.map Json.to_text (items name input)
+let ints name input = List.map Json.to_int (items name input)
+let the_ints name input = List.map Json.to_int (listed (get input name) name)
 let the_text name input = Option.value (text name input) ~default:""
 let the_number name input ~default = Option.value (number name input) ~default
 let the_id name input = Json.to_int (get input name)
@@ -74,9 +92,9 @@ let clearable name input =
 
 let changes input : Refine.changes =
   {
-    name = text "name" input;
-    essence = text "essence" input;
-    description = text "description" input;
+    name = said "name" input;
+    essence = said "essence" input;
+    description = said "description" input;
     slug = clearable "slug" input;
     external_id = clearable "externalId" input;
   }
@@ -84,16 +102,16 @@ let changes input : Refine.changes =
 let plan input : Level.plan =
   let group input : Level.group =
     {
-      sources = ints "sourceTraitIds" input;
+      sources = the_ints "sourceTraitIds" input;
       principle = the_text "mergedPrinciple" input;
       provenance = the_text "mergedProvenance" input;
     }
   in
   {
     essence = the_text "newEssence" input;
-    consolidations = List.map group (Json.items (get input "consolidations"));
-    promoted = ints "promotedTraitIds" input;
-    carried = ints "carriedTraitIds" input;
+    consolidations = List.map group (listed (get input "consolidations") "consolidations");
+    promoted = the_ints "promotedTraitIds" input;
+    carried = the_ints "carriedTraitIds" input;
   }
 
 (* {1 Shards} *)
@@ -108,10 +126,10 @@ let filter = function
 let shards input : Shard.options =
   {
     status = Option.bind (text "status" input) filter;
-    soul_id = int "soulId" input;
-    source = text "source" input;
+    soul_id = wanted "soulId" input;
+    source = strict_field "source" Json.to_text input;
     tags = texts "tags" input;
-    expiry_days = number "shardExpiryDays" input;
+    expiry_days = strict_field "shardExpiryDays" Json.to_number input;
     limit = the_number "limit" input ~default:Shard.any.limit;
     offset = the_number "offset" input ~default:Shard.any.offset;
   }
@@ -142,12 +160,14 @@ let report input : Evidence.options =
   {
     query = text "query" input;
     tags = texts "tags" input;
-    expiry_days = number "shardExpiryDays" input;
+    expiry_days = strict_field "shardExpiryDays" Json.to_number input;
     stale_days = number "staleDays" input;
     cluster_threshold = number "clusterThreshold" input;
     negations =
-      (if Json.is_array (get input "negationWords") then texts "negationWords" input
-       else default.negations);
+      Option.value ~default:default.negations
+        (strict_field "negationWords"
+           (fun value -> List.map Json.to_text (listed value "negationWords"))
+           input);
     shown_members = the_number "maxMembersPerCluster" input ~default:default.shown_members;
     is_full = is_set "full" input;
   }
@@ -166,15 +186,18 @@ let prompt input : Publication.options =
     now = number "now" input;
   }
 
+let marker value =
+  if Json.is_undefined value then "souls" else if Json.is_null value then "null" else words value
+
 let target input : Publication.target =
   {
     into = text "into" input;
-    marker = Option.value (text "marker" input) ~default:"souls";
+    marker = marker (get input "marker");
     budget =
       strict_field "budget"
         (fun value -> if Json.is_number value then Json.to_number value else Float.nan)
         input;
-    expected_hash = text "expectHash" input;
+    expected_hash = strict_field "expectHash" words input;
   }
 
 (* {1 Traces} *)
@@ -228,22 +251,28 @@ let revision input : Trace_change.revision =
     weight = edit "weight" Json.to_number;
     supersedes = edit "supersedes" Json.to_int;
     merged_from =
-      (if Json.is_array (get input "mergedFrom") then Some (ints "mergedFrom" input) else None);
+      strict_field "mergedFrom"
+        (fun value -> List.map Json.to_int (listed value "mergedFrom"))
+        input;
     reason = words (get input "reason");
   }
+
+let tag value =
+  if Json.is_text value then Json.to_text value else Fault.raise_ Validation "tag must be a text"
 
 let traces ?(has_state = true) input : Trace_list.options =
   {
     context = context input;
-    soul_id = int "soulId" input;
-    role = field "role" role input;
-    state = (if has_state then field "state" (fun name -> Trace.state (Json.to_text name)) input else None);
-    tag = text "tag" input;
+    soul_id = wanted "soulId" input;
+    role = strict_field "role" role input;
+    state =
+      (if has_state then strict_field "state" (fun name -> Trace.state (words name)) input else None);
+    tag = strict_field "tag" tag input;
     tag_prefix = text "tagPrefix" input;
     tags = texts "tags" input;
     exclude_tags = texts "excludeTags" input;
-    due_before = field "dueBefore" moment input;
-    text = text "query" input;
+    due_before = strict_field "dueBefore" moment input;
+    text = strict_field "query" Json.to_text input;
     include_superseded = is_set "includeSuperseded" input;
     include_retired = is_set "includeRetired" input;
     limit = number "limit" input;

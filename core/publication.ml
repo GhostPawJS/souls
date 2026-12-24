@@ -197,7 +197,8 @@ let publish db soul_id options target =
      (* Somebody may have changed the file meanwhile. *)
      (match Host.read_file path with
      | Content text -> check_hash target.expected_hash (Some text)
-     | Missing | Unreadable -> check_hash target.expected_hash None);
+     | Missing -> check_hash target.expected_hash None
+     | Unreadable -> if target.expected_hash <> None then unreadable into);
      Host.rename draft path
    with
   | () -> ()

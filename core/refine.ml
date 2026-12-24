@@ -77,7 +77,7 @@ type action = Add | Revise of int option  (** the trait *)
 
 (** Adds or revises a trait for a soul nobody else has changed, and notes that it was looked
     after. *)
-let with_evidence ?limit ?expected_revision db soul_id action ~principle ~provenance evidence =
+let with_evidence ?limit ?expected_revision ?principle ?provenance db soul_id action evidence =
   Db.transaction db (fun () ->
       let revision = Revision.latest db soul_id in
       Option.iter
@@ -90,9 +90,13 @@ let with_evidence ?limit ?expected_revision db soul_id action ~principle ~proven
       let warnings = gate db soul_id evidence in
       let trait =
         match action with
-        | Add -> fst (add_trait ?limit db soul_id ~principle ~provenance evidence)
+        | Add ->
+            let given text = Option.value text ~default:"" in
+            fst
+              (add_trait ?limit db soul_id ~principle:(given principle)
+                 ~provenance:(given provenance) evidence)
         | Revise (Some id) when id <> 0 && (Trait.get db id).soul_id = soul_id ->
-            revise_trait db id ~principle ~provenance (cause evidence) ~now:(time evidence)
+            revise_trait db id ?principle ?provenance (cause evidence) ~now:(time evidence)
         | Revise _ -> Fault.raise_ Validation "traitId must belong to soulId."
       in
       cite_all db trait.id evidence;

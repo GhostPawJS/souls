@@ -306,7 +306,11 @@ let compact ?(dry_run = false) ?(vacuum = false) db =
       Some (Json.print (Json.record (Json.assign (Json.fields json) "text" (share (Json.to_text text)))))
     else None
   in
-  let sum measure = List.fold_left (fun sum row -> sum + measure row) 0 rows in
+  (* In JavaScript, the sum of integers would keep 32 bits. *)
+  let sum measure =
+    Json.to_int
+      (Json.number (List.fold_left (fun sum row -> sum +. float_of_int (measure row)) 0. rows))
+  in
   let bytes_before = sum (fun (_, snapshot) -> Text.byte_length snapshot) in
   let revisions = List.length rows in
   if dry_run then

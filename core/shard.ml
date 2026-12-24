@@ -48,7 +48,8 @@ let ids row column =
   match Db.text_opt row column with
   | None -> []
   | Some text ->
-      List.map (fun id -> int_of_float (Num.of_text id)) (Text.split_on "," text)
+      (* In JavaScript, int_of_float would keep 32 bits. *)
+      List.map (fun id -> Json.to_int (Json.number (Num.of_text id))) (Text.split_on "," text)
 
 let tags row =
   match Db.text row c_tags with

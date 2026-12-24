@@ -124,14 +124,31 @@ let of_csv text =
 
 (* {1 JSON} *)
 
+(** A text of a prompt, blank when it is missing or [null]. Anything else makes the whole source
+    wrong, so that what is known of it stays. *)
+let said record name =
+  let value = Json.get record name in
+  if Json.is_nullish value then ""
+  else if Json.is_text value then Text.trim (Json.to_text value)
+  else wrong ("JSON prompt whose \"" ^ name ^ "\" is not text.")
+
+(** The name of its file, which was always stored as SQLite writes it. *)
+let file_of prompt =
+  let file = Json.get (Json.get prompt "metadata") "original_filename" in
+  if Json.is_nullish file then None
+  else if Json.is_text file then Some (Json.to_text file)
+  else if Json.is_number file then
+    let number = Json.to_number file in
+    Some (Num.to_string number ^ if Num.is_integer number then ".0" else "")
+  else wrong "JSON prompt whose \"original_filename\" is not text."
+
 let of_prompt prompt =
+  if Json.is_null prompt then wrong "JSON prompt is null.";
   let data = Json.get prompt "full_data" and features = Json.get prompt "features" in
-  let text record name =
-    let value = Json.get record name in
-    if Json.is_text value then Text.trim (Json.to_text value) else ""
-  in
-  let name = text prompt "agent_name" and content = text data "System Prompt" in
-  if name = "" || content = "" then None
+  let content = Json.get data "System Prompt" in
+  let content = if Json.is_text content then Text.trim (Json.to_text content) else "" in
+  let name = if content = "" then "" else said prompt "agent_name" in
+  if name = "" then None
   else
     let created = Json.get data "Creation Date" in
     let created = if Json.is_truthy created then [ ("creationDate", created) ] else [] in
@@ -141,12 +158,11 @@ let of_prompt prompt =
           if Json.is_true value then Json.assign fields name value else fields)
         created (Json.fields features)
     in
-    let file = Json.get (Json.get prompt "metadata") "original_filename" in
     Some
       {
-        external_id = (if Json.is_text file then Json.to_text file else external_id name);
+        external_id = Option.value (file_of prompt) ~default:(external_id name);
         name;
-        description = text prompt "description";
+        description = said prompt "description";
         content;
         category = (if Json.is_truthy (Json.get features "is_agent") then Some "agent" else None);
         metadata =

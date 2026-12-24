@@ -55,10 +55,10 @@ double souls_zone_offset(double seconds) {
 
 value souls_isatty(value fd) { return Val_bool(isatty(Int_val(fd))); }
 
-/* 0 missing, 1 regular file, 2 directory, 3 anything else */
+/* -1 not to be told, 0 missing, 1 regular file, 2 directory, 3 anything else */
 value souls_file_kind(value path) {
   struct stat info;
-  if (stat(String_val(path), &info) != 0) return Val_int(0);
+  if (stat(String_val(path), &info) != 0) return Val_int(errno == ENOENT ? 0 : -1);
   return Val_int(S_ISREG(info.st_mode) ? 1 : S_ISDIR(info.st_mode) ? 2 : 3);
 }
 

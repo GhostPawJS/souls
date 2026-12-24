@@ -1,7 +1,17 @@
 import assert from 'node:assert/strict';
 import { execFileSync } from 'node:child_process';
 import { createHash } from 'node:crypto';
-import { mkdtempSync, readFileSync, rmSync, statSync } from 'node:fs';
+import {
+	chmodSync,
+	mkdirSync,
+	mkdtempSync,
+	readFileSync,
+	readlinkSync,
+	rmSync,
+	statSync,
+	symlinkSync,
+	writeFileSync,
+} from 'node:fs';
 import { tmpdir } from 'node:os';
 import { join } from 'node:path';
 import { test } from 'node:test';
@@ -29,6 +39,38 @@ test('a prompt file is valid UTF-8 and has the hash that was told, wherever the 
 		rmSync(cwd, { recursive: true });
 	}
 });
+
+test(
+	'a link that cannot be followed is no missing file, and stays',
+	{
+		skip: process.getuid?.() === 0 && 'root may read everything',
+	},
+	async () => {
+		const cwd = mkdtempSync(join(tmpdir(), 'souls-links-'));
+		const run = (...args: string[]) => runCli([...args, '--db', 'x.db'], { cwd });
+		try {
+			await run('soul', 'create', 'Ada', '--essence', 'E', '--description', 'd');
+			mkdirSync(join(cwd, 'locked'));
+			writeFileSync(join(cwd, 'locked', 'real.md'), 'Mine');
+			const targets = { 'locked.md': 'locked/real.md', 'loop.md': 'loop.md' };
+			for (const [link, target] of Object.entries(targets)) symlinkSync(target, join(cwd, link));
+			chmodSync(join(cwd, 'locked'), 0);
+			for (const [link, target] of Object.entries(targets))
+				for (const more of [[], ['--expect-hash', 'none']]) {
+					const { code, err } = await run('render', '1', '--into', link, ...more);
+					assert.equal(code, 2);
+					assert.match(err, /Cannot read file/);
+					assert.equal(readlinkSync(join(cwd, link)), target);
+				}
+			// What a link leads to may be missing like any other file.
+			symlinkSync('nowhere.md', join(cwd, 'dangling.md'));
+			assert.equal((await run('render', '1', '--into', 'dangling.md')).code, 0);
+		} finally {
+			chmodSync(join(cwd, 'locked'), 0o700);
+			rmSync(cwd, { recursive: true });
+		}
+	},
+);
 
 test('closed streams are no failure, and nothing is printed into a file', () => {
 	const cwd = mkdtempSync(join(tmpdir(), 'souls-streams-'));

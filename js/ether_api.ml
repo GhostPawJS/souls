@@ -35,7 +35,9 @@ let removeSource = Ether.remove_source
 
 let register db source =
   let field name = Input.the_text name source in
-  Ether.register db (Ether.make (field "id") (field "kind") (field "url") (field "label"))
+  (* SQLite refuses what is missing here, and passes over what is [null]. *)
+  let as_given name = Json.to_text (Json.get source name) in
+  Ether.register db (Ether.make (field "id") (as_given "kind") (field "url") (as_given "label"))
 
 (* {1 Entries} *)
 
@@ -104,7 +106,7 @@ let manifest db entry options =
   Codec.soul
     (Ether.manifest db
        ~entry_name:(Input.the_text "name" entry)
-       ~entry_description:(Input.the_text "description" entry)
+       ~entry_description:(Json.to_text (Json.get entry "description"))
        ~content:(Input.the_text "content" entry)
        ?name:(Input.text "name" options)
        ?description:(Input.text "description" options)
