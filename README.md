@@ -519,24 +519,24 @@ observation:
 
 ## Performance
 
-CPU time per call (median, warmed up) on Node 24.14.0 and an Apple M5 that was busy
-with other work. All three ran in turns, each on its own copy of a database file;
+CPU time per call (median, warmed up) on Node 24.14.0 and an Apple M5 with some
+other work going on. All three ran in turns, each on its own copy of a database file;
 in brackets is the time saved against release 0.6.3. With 10,000 shards of 20 souls
 and 1,000 traces:
 
 | Operation | 0.6.3 | npm package | Native library |
 |---|---:|---:|---:|
-| `read.searchShards` | 5.6 ms | 2.6 ms (54%) | 2.0 ms (64%) |
-| MCP `tools/call` search | 6.7 ms | 4.2 ms (37%) | 3.6 ms (46%) |
-| First search on a new connection | 6.6 ms | 3.2 ms (51%) | 2.8 ms (58%) |
-| `read.pendingShardCount` | 4.3 ms | 0.22 ms (95%) | 0.19 ms (96%) |
-| `read.shardCountsPerSoul` | 6.2 ms | 6.2 ms (0%) | 6.1 ms (2%) |
-| `read.renderSoul` | 3.0 ms | 0.07 ms (98%) | 0.03 ms (99%) |
-| `read.searchTraces`, first page | 2.8 ms | 1.3 ms (55%) | 0.94 ms (67%) |
-| `read.dueTraces` | 62 ms | 3.7 ms (94%) | 1.7 ms (97%) |
-| `read.traceStats` | 228 ms | 2.9 ms (99%) | 2.4 ms (99%) |
-| `write.recordTrace` | 0.37 ms | 0.30 ms (18%) | 0.20 ms (45%) |
-| `write.recordTraceBatch` of 200 | 78 ms | 48 ms (38%) | 37 ms (53%) |
+| `read.searchShards` | 2.5 ms | 1.1 ms (54%) | 0.98 ms (61%) |
+| MCP `tools/call` search | 3.3 ms | 2.0 ms (37%) | 1.9 ms (43%) |
+| First search on a new connection | 2.9 ms | 1.7 ms (41%) | 1.6 ms (46%) |
+| `read.pendingShardCount` | 4.1 ms | 0.23 ms (94%) | 0.20 ms (95%) |
+| `read.shardCountsPerSoul` | 5.5 ms | 5.6 ms (-1%) | 5.5 ms (1%) |
+| `read.renderSoul` | 2.6 ms | 0.039 ms (98%) | 0.033 ms (99%) |
+| `read.searchTraces`, first page | 1.6 ms | 0.60 ms (62%) | 0.47 ms (71%) |
+| `read.dueTraces` | 25 ms | 1.6 ms (94%) | 0.82 ms (97%) |
+| `read.traceStats` | 92 ms | 1.1 ms (99%) | 1.1 ms (99%) |
+| `write.recordTrace` | 0.30 ms | 0.18 ms (40%) | 0.17 ms (44%) |
+| `write.recordTraceBatch` of 200 | 37 ms | 23 ms (37%) | 20 ms (46%) |
 
 With 100,000 shards, `read.renderSoul` takes 43 ms in 0.6.3, 0.13 ms in npm and 0.08 ms
 natively, `read.searchShards` 11 ms, 10 ms and 9.5 ms. The first page of all shards takes as
@@ -547,24 +547,24 @@ measured with 1,000 shards; the last two only once, as they took so long:
 
 | Operation | 0.6.3 | npm package | Native library |
 |---|---:|---:|---:|
-| `write.dropShard` | 423 ms | 6.9 ms (98%) | 3.2 ms (99%) |
-| `write.addTrait` | 247 ms | 3.4 ms (99%) | 2.5 ms (99%) |
-| `read.getSoulProfile` | 141 ms | 3.1 ms (98%) | 2.3 ms (98%) |
-| `read.formatEvidence` | 35 ms | 6.7 ms (81%) | 5.5 ms (84%) |
-| `read.crystallizationReadiness` | 5.8 s | 72 ms (99%) | 49 ms (99%) |
-| `write.dropShards` of 100 | 22 s | 14 ms (99.9%) | 11 ms (99.95%) |
+| `write.dropShard` | 195 ms | 2.9 ms (99%) | 1.8 ms (99%) |
+| `write.addTrait` | 128 ms | 1.7 ms (99%) | 1.3 ms (99%) |
+| `read.getSoulProfile` | 74 ms | 1.6 ms (98%) | 1.3 ms (98%) |
+| `read.formatEvidence` | 19 ms | 2.6 ms (86%) | 2.3 ms (88%) |
+| `read.crystallizationReadiness` | 2.9 s | 32 ms (99%) | 25 ms (99%) |
+| `write.dropShards` of 100 | 12 s | 8.2 ms (99.9%) | 5.4 ms (99.95%) |
 
 A whole command, from process start to exit, with 1,000 shards. An empty `node` alone
-takes about 56 ms:
+takes 30 to 60 ms:
 
 | Command | 0.6.3 | npm package | Native binary |
 |---|---:|---:|---:|
-| `--version` | 75 ms | 74 ms (1%) | 5 ms (93%) |
-| `search` | 113 ms | 97 ms (14%) | 10 ms (91%) |
-| `soul show` | 275 ms | 127 ms (54%) | 13 ms (95%) |
-| `shard drop` | 235 ms | 130 ms (45%) | 12 ms (95%) |
-| `trace due` | 110 ms | 85 ms (23%) | 8 ms (93%) |
-| `review readiness` | 5.4 s | 250 ms (95%) | 57 ms (99%) |
+| `--version` | 46 ms | 46 ms (2%) | 3.3 ms (93%) |
+| `search` | 57 ms | 52 ms (8%) | 5.4 ms (90%) |
+| `soul show` | 145 ms | 62 ms (57%) | 5.9 ms (96%) |
+| `shard drop` | 124 ms | 62 ms (50%) | 6.0 ms (95%) |
+| `trace due` | 69 ms | 56 ms (19%) | 5.2 ms (92%) |
+| `review readiness` | 3.0 s | 139 ms (95%) | 35 ms (99%) |
 
 `node test/parity/speed.mjs <dist> <other dist>` compares two builds this way.
 Gzip sizes and cold-start medians are budgeted in `budgets.json` and enforced
