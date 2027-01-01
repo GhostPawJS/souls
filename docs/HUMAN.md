@@ -16,8 +16,28 @@ const db = new DatabaseSync('souls.db');
 initSoulsTables(db);
 ```
 
-`initSoulsTables` is idempotent — safe to call on every startup. It creates
-seven tables plus one FTS5 virtual table if they don't exist.
+Call `initSoulsTables` on writable connections to create or upgrade the schema.
+For a current database, direct readers can open `new DatabaseSync('souls.db', { readOnly: true })`
+and skip initialization. Direct callers manage their own schema compatibility.
+
+## Read-only access and migration
+
+The CLI and file-backed MCP server open `search_souls`, `inspect_souls_item` and
+`review_traces` read-only. This includes `search`, `soul show` and `trace list`.
+A missing database stays absent and the CLI exits 3. Reads leave older schemas
+unchanged and treat missing fields and tables as empty.
+
+Run `ghostpaw-souls migrate --db ./souls.db` to create or upgrade a database.
+It is safe to repeat. Write tools also initialize the schema automatically.
+`review_souls` opens writable for every view. `review <soul> --no-change`
+records a review.
+
+Use `ghostpaw-souls --read-only search evidence` or `ghostpaw-souls mcp --read-only`
+to refuse writes, including migration and review recording.
+
+Both `createSoulsMcpServer` and `serveSoulsMcp` accept `{ dbPath, readOnly: true }`.
+When you supply `db`, the server leaves ownership and SQLite settings with you.
+The flag still rejects write tools.
 
 The `db` handle is a `DatabaseSync` from Node 24's built-in `node:sqlite`.
 Every function in `read` and `write` takes it as the first argument.

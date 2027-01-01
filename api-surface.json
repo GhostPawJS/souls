@@ -18481,7 +18481,7 @@
 	},
 	"./mcp:public.createSoulsMcpServer": {
 		"kind": "value",
-		"type": "(options?: { db?: SoulsDb; dbPath?: string; }) => McpServer",
+		"type": "(options?: { db?: SoulsDb; dbPath?: string; readOnly?: boolean; }) => McpServer",
 		"references": {
 			"McpServer": "./mcp:public.McpServer",
 			"SoulsDb": "./mcp:public.createSoulsMcpServer.types.SoulsDb"
@@ -18734,7 +18734,7 @@
 	},
 	"./mcp:public.serveSoulsMcp": {
 		"kind": "value",
-		"type": "(options?: { db?: SoulsDb; dbPath?: string; }) => Promise<void>",
+		"type": "(options?: { db?: SoulsDb; dbPath?: string; readOnly?: boolean; }) => Promise<void>",
 		"references": {
 			"SoulsDb": "./mcp:public.createSoulsMcpServer.types.SoulsDb"
 		}

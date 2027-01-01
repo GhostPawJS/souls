@@ -193,7 +193,7 @@ export async function runCliCommand<T>(
 				stdout.write(
 					entry
 						? renderCliHelp(specFor(entry))
-						: `${options.bin} ${options.version}\n${options.description}\n\nCommands:\n${matches.map((command) => `  ${command.path}`).join('\n')}\n  mcp, skill, tools [--json], describe <tool>, call <tool> [JSON|-], completions <bash|zsh|fish>, version\n${options.customCommand && !args.length ? 'Host commands: render, diff, config, report; review <soul> --no-change (see command --help)\n' : ''}Global flags: --busy-timeout <ms> (GHOSTPAW_SOULS_BUSY_TIMEOUT; default 5000), --timings (GHOSTPAW_SOULS_TIMINGS=1), --db <path>, --json, -q, --quiet, --compact, --help/-h, --version/-V/-v, --no-color\nVersion formats: --version --short, --version --json\n`,
+						: `${options.bin} ${options.version}\n${options.description}\n\nCommands:\n${matches.map((command) => `  ${command.path}`).join('\n')}\n  mcp, skill, tools [--json], describe <tool>, call <tool> [JSON|-], completions <bash|zsh|fish>, version\n${options.customCommand && !args.length ? 'Host commands: migrate, render, diff, config, report; review <soul> --no-change (see command --help)\n' : ''}Global flags: --read-only (refuse writes), --busy-timeout <ms> (GHOSTPAW_SOULS_BUSY_TIMEOUT; default 5000), --timings (GHOSTPAW_SOULS_TIMINGS=1), --db <path>, --json, -q, --quiet, --compact, --help/-h, --version/-V/-v, --no-color\nVersion formats: --version --short, --version --json\n`,
 				);
 			return 0;
 		}
@@ -203,6 +203,8 @@ export async function runCliCommand<T>(
 				throw new CliUsageError('Expected completion shell: bash, zsh or fish');
 			if (quiet) return 0;
 			const words = [...new Set(tree.flatMap((command) => command.path.split(' ')))].concat([
+				'migrate',
+				'--read-only',
 				'mcp',
 				'skill',
 				'tools',
@@ -291,7 +293,7 @@ export async function runCliCommand<T>(
 			...entry.fixed,
 		};
 		options.prepareInput?.(input, entry.tool.name);
-		const context = await options.openContext(db === undefined ? {} : { db });
+		const context = await options.openContext(db === undefined ? {} : { db }, entry.tool.readOnly);
 		try {
 			if (options.resolveReference) {
 				const convert = (ref: unknown) =>

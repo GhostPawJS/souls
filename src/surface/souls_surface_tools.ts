@@ -4,16 +4,8 @@ import { reviewTracesToolSurface as reviewTracesTool } from '../tools/review_tra
 import { traceSoulToolSurface as traceSoulTool } from '../tools/trace_soul_tool.ts';
 import { surfaceToolRegistry } from './surface_tool_registry.ts';
 
-const soulsSurfaceTools: readonly SurfaceTool<SoulsDb>[] = surfaceToolRegistry.map((tool) => ({
-	name: tool.name,
-	description: tool.description,
-	whenToUse: tool.whenToUse,
-	whenNotToUse: tool.whenNotToUse,
-	readOnly: tool.readOnly,
-	sideEffects: tool.sideEffects,
-	inputSchema: { ...tool.inputSchema, type: 'object' },
-	handler: tool.handler as SurfaceTool<SoulsDb>['handler'],
-}));
+// Every registry entry uses objectSchema and its own validated input type.
+const soulsSurfaceTools = surfaceToolRegistry as readonly SurfaceTool<SoulsDb>[];
 
 const mapping: Record<string, NonNullable<SurfaceTool<SoulsDb>['cli']>> = {
 	trace_soul: {

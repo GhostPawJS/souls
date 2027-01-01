@@ -5,6 +5,17 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+### Added
+
+- `ghostpaw-souls migrate` creates or upgrades a database. `--read-only` rejects
+  writes in the CLI and MCP server. Both MCP entry points accept `readOnly`.
+
+### Changed
+
+- CLI and owned MCP reads no longer create or migrate database files. Missing
+  databases return CLI exit 3. Write tools, including `review_souls`, still
+  initialize the schema automatically.
+
 ### Fixed
 
 - Restored the browser demo build by excluding Node.js crypto and filesystem imports.

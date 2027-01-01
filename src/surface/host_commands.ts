@@ -19,7 +19,7 @@ export async function runHostCommand(
 	let path: string | undefined;
 	for (let i = 0; i < args.length; i++) {
 		if (args[i] === '--db') {
-			path = args[i + 1];
+			path = args[i + 1] ?? '';
 			args.splice(i, 2);
 			i--;
 		} else if (args[i]?.startsWith('--db=')) {
@@ -28,13 +28,14 @@ export async function runHostCommand(
 			i--;
 		}
 	}
+	if (args[0] === 'help' && args[1] === 'migrate') args.splice(0, 2, 'migrate', '--help');
 	const command = args[0];
 	const specialReview =
 		command === 'review' &&
 		args[1] &&
 		!args[1].startsWith('-') &&
 		!['list', 'maintenance', 'readiness'].includes(args[1]);
-	if (!['render', 'diff', 'config', 'report'].includes(command ?? '') && !specialReview)
+	if (!['migrate', 'render', 'diff', 'config', 'report'].includes(command ?? '') && !specialReview)
 		return undefined;
 	const out = options.stdout ?? process.stdout,
 		err = options.stderr ?? process.stderr;
@@ -42,16 +43,30 @@ export async function runHostCommand(
 		quiet = argv.includes('--quiet');
 	const help = `render <soul> [--budget chars] [--provenance|--no-provenance] [--order citations|density] [--into file] [--marker souls] [--expect-hash sha256|none]\ndiff <soul> --against file|- [--marker souls] (exit 0 same, 1 different; without the requested marker block, compare the whole input minus one trailing newline)\nreview <soul> [--no-change] [--reason text]\nconfig set strict true|false | config get [key] | config list\nreport --expect-ids @file|@- (exit 0 matching, 1 different)\nUse --json for structured output. Soul references accept IDs, ext:<id>, slugs, and names (in that order). -q, --quiet suppresses stdout.\n`;
 	if (args.includes('--help') || args.includes('-h')) {
-		if (!quiet) out.write(help);
+		if (!quiet)
+			out.write(
+				command === 'migrate'
+					? 'Usage: ghostpaw-souls [--db path] migrate [--json]\nCreate or upgrade the database schema.\n'
+					: help,
+			);
 		return 0;
 	}
 	let db: SoulsDb | undefined;
 	try {
-		db = await options.openContext(path === undefined ? {} : { db: path });
+		if (path === '' || path?.startsWith('--')) throw new CliUsageError('--db requires a path');
+		const open = (readOnly: boolean) =>
+			options.openContext(path === undefined ? {} : { db: path }, readOnly);
 		const write = (value: unknown, text: string) => {
 			if (!quiet) out.write(json ? `${JSON.stringify(value)}\n` : text);
 		};
+		if (command === 'migrate') {
+			if (args.length !== 1) throw new CliUsageError('migrate accepts no arguments');
+			db = await open(false);
+			write({ ok: true }, 'Database schema is up to date.\n');
+			return 0;
+		}
 		if (command === 'config') {
+			db = await open(args[1] !== 'set');
 			const rest = args.slice(1).filter((a) => !['--json', '--quiet'].includes(a));
 			const [action, key, value] = rest;
 			if (action === 'set') {
@@ -100,6 +115,9 @@ export async function runHostCommand(
 			flags,
 			positionals: command === 'report' ? [] : [{ name: 'soul', type: 'string', required: true }],
 		});
+		db = await open(
+			!((command === 'review' && input.recordReview) || (command === 'render' && input.into)),
+		);
 		if (command === 'report') {
 			const file = input.expectIds as string;
 			if (!file?.startsWith('@')) throw new Error('Expected --expect-ids @file or @-.');
@@ -210,6 +228,7 @@ export async function runHostCommand(
 		return 0;
 	} catch (error) {
 		err.write(`${error instanceof Error ? error.message : String(error)}\n`);
+		if (!db && error instanceof Error && error.name === 'SoulsNotFoundError') return 3;
 		return error instanceof CliUsageError ? 2 : error instanceof SoulsConflictError ? 4 : 1;
 	} finally {
 		if (db) await options.closeContext?.(db);

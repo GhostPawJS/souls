@@ -14,13 +14,13 @@ export interface ToolCliOptions<TCtx> {
 	description: string;
 	tools: readonly SurfaceTool<TCtx>[];
 	defaultDbPath?: () => string | undefined;
-	openContext(opts: { db?: string }): TCtx | Promise<TCtx>;
+	openContext(opts: { db?: string }, readOnly?: boolean): TCtx | Promise<TCtx>;
 	closeContext?: (ctx: TCtx) => void | Promise<void>;
 	customCommand?: (argv: string[], options: ToolCliOptions<TCtx>) => Promise<number | undefined>;
 	resolveReference?: (ctx: TCtx, ref: string) => number;
 	prepareInput?: (input: Record<string, unknown>, toolName: string) => void;
 	commands?: {
-		mcp?: (opts: { db?: string }) => unknown | Promise<unknown>;
+		mcp?: (opts: { db?: string; readOnly?: boolean }) => unknown | Promise<unknown>;
 		skill?: () => string | Promise<string>;
 		guides?: readonly { name: string; description: string; content: string }[];
 	};
@@ -49,9 +49,13 @@ async function runToolCliWithOptions<TCtx>(
 	options: ToolCliOptions<TCtx>,
 ): Promise<number> {
 	argv = [...argv];
+	let readOnly = false;
 	for (let i = 0; i < argv.length; i++) {
 		if (argv[i] === '--') break;
-		if (argv[i] === '--timings') {
+		if (argv[i] === '--read-only') {
+			readOnly = true;
+			argv.splice(i--, 1);
+		} else if (argv[i] === '--timings') {
 			process.env.GHOSTPAW_SOULS_TIMINGS = '1';
 			argv.splice(i--, 1);
 		} else if (argv[i] === '--busy-timeout' || argv[i]?.startsWith('--busy-timeout=')) {
@@ -95,9 +99,10 @@ async function runToolCliWithOptions<TCtx>(
 	};
 	options = {
 		...options,
-		openContext: (opts) => {
+		openContext: (opts, read) => {
+			if (readOnly && !read) throw new CliUsageError('--read-only refuses writes');
 			notice(opts);
-			return originalOptions.openContext(opts);
+			return originalOptions.openContext(opts, read);
 		},
 		...(options.commands?.mcp
 			? {
@@ -105,7 +110,7 @@ async function runToolCliWithOptions<TCtx>(
 						...options.commands,
 						mcp: (opts: { db?: string }) => {
 							notice(opts);
-							return originalOptions.commands?.mcp?.(opts);
+							return originalOptions.commands?.mcp?.(readOnly ? { ...opts, readOnly } : opts);
 						},
 					},
 				}
@@ -161,6 +166,10 @@ async function runToolCliWithOptions<TCtx>(
 			db = args[i + 1];
 			args.splice(i, 2);
 			i--;
+		} else if (args[i]?.startsWith('--db=')) {
+			db = args[i]?.slice(5);
+			if (!db) return fail('--db requires a path');
+			args.splice(i--, 1);
 		} else if (args[i] === '--compact') {
 			compact = true;
 			args.splice(i, 1);
@@ -172,7 +181,7 @@ async function runToolCliWithOptions<TCtx>(
 	const normalize = (name: string) => name.replace(/[-_]/g, '').toLowerCase();
 	if (['help', '--help', '-h'].includes(command)) {
 		stdout.write(
-			`${options.bin} ${options.version}\n${options.description}\n\nUsage: ${options.bin} [--db path] <command>\nCommands: tools [--json], describe <tool>, call <tool> [JSON|-], <tool> --parameter value, mcp, skill\nOptions: --help, --version, --compact\nVersion formats: --version --short, --version --json\n\n${options.tools.map((tool) => `${tool.name}  ${tool.description}`).join('\n')}\n`,
+			`${options.bin} ${options.version}\n${options.description}\n\nUsage: ${options.bin} [--db path] <command>\nCommands: tools [--json], describe <tool>, call <tool> [JSON|-], <tool> --parameter value, migrate, mcp, skill\nOptions: --read-only, --help, --version, --compact\nVersion formats: --version --short, --version --json\n\n${options.tools.map((tool) => `${tool.name}  ${tool.description}`).join('\n')}\n`,
 		);
 		return 0;
 	}
@@ -322,11 +331,15 @@ async function runToolCliWithOptions<TCtx>(
 		);
 	let context: TCtx;
 	try {
-		context = await options.openContext(ctxOptions);
+		context = await options.openContext(ctxOptions, tool.readOnly);
 	} catch (cause) {
 		return fail(
-			cause instanceof CliUsageError ? cause.message : String(cause),
-			cause instanceof CliUsageError ? 2 : 1,
+			cause instanceof Error ? cause.message : String(cause),
+			cause instanceof CliUsageError
+				? 2
+				: cause instanceof Error && cause.name === 'SoulsNotFoundError'
+					? 3
+					: 1,
 		);
 	}
 	try {
@@ -403,7 +416,8 @@ function renderShortSkill<TCtx>(options: ToolCliOptions<TCtx>): string {
 		'Compact cheat sheet:',
 		`${bin} skill --short`,
 		'',
-		`Select a database: ${bin} --db ./souls.db tools`,
+		`Create or upgrade: ${bin} --db ./souls.db migrate`,
+		`Prevent writes: ${bin} --read-only mcp`,
 		'Use --json for structured output; -q, --quiet suppresses stdout.',
 		'',
 	].join('\n');

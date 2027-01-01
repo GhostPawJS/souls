@@ -69,10 +69,25 @@ The server speaks MCP 2026-07-28 (stateless, `server/discover`) and the
 initialize-based revisions 2025-11-25, 2025-06-18, 2025-03-26 and 2024-11-05.
 
 
+## Read-only access and migration
+
+The CLI and file-backed MCP server open `search_souls`, `inspect_souls_item` and
+`review_traces` read-only. This includes `search`, `soul show` and `trace list`.
+A missing database stays absent and the CLI exits 3. Reads leave older schemas
+unchanged and treat missing fields and tables as empty.
+
+Run `ghostpaw-souls migrate --db ./souls.db` to create or upgrade a database.
+It is safe to repeat. Write tools also initialize the schema automatically.
+`review_souls` opens writable for every view. `review <soul> --no-change`
+records a review.
+
+Use `ghostpaw-souls --read-only search evidence` or `ghostpaw-souls mcp --read-only`
+to refuse writes, including migration and review recording.
+
 ## Running inside sandboxed agent harnesses
 
-Inside a Codex CLI `--sandbox workspace-write` session, the database and its
-parent directory must be inside a writable root, including SQLite's `-wal` and
+Inside a Codex CLI `--sandbox workspace-write` session, writes and migrations
+require the database and its parent directory inside a writable root, including SQLite's `-wal` and
 `-shm` side files. A default DB under `~/.ghostpaw` outside those roots can fail
 with `SQLITE_CANTOPEN` or `EPERM` (often exit 70; directory creation failures
 may exit 2), even when normal shell permissions allow access. Put the DB inside the workspace with `--db ./state/souls.db`,
@@ -96,6 +111,7 @@ writable_roots = ["/absolute/dir-with-db"]
 ## CLI
 
 ```text
+ghostpaw-souls migrate [--json]
 ghostpaw-souls search [query] [--soul-id N --tags TAG --limit N]
 ghostpaw-souls review <list|maintenance|readiness>
 ghostpaw-souls soul create <name> --essence TEXT --description TEXT
@@ -113,7 +129,7 @@ ghostpaw-souls mcp|skill|tools|describe|call|completions|version|help
 Use `ghostpaw-souls skill --short` for a compact cheat sheet, `skill` for full
 parameter tables, and `skill --list` to list runnable workflow guides.
 
-Global flags can appear anywhere: `--db <path>`, `--json`, `--quiet`,
+Global flags can appear anywhere: `--db <path>`, `--read-only`, `--json`, `--quiet`,
 `--compact`, `--help`/`-h`, `--version`/`-V`/`-v`, `--no-color`.
 `NO_COLOR` is accepted; output uses no terminal colors.
 Noun-verb commands print the full tool result as JSON with `--json` or when
@@ -134,14 +150,14 @@ Database selection uses `--db`, `GHOSTPAW_SOULS_DB`, then `~/.ghostpaw/souls.db`
 | 0 | Success, including no_op |
 | 1 | Tool error |
 | 2 | Usage or schema error |
-| 3 | Clarification needed or not found |
+| 3 | Clarification needed, missing database or item not found |
 | 4 | Conflict or version mismatch |
 | 70 | Internal error |
 
 Errors go to stderr. With `--json`, usage and internal errors also print
 `{ok:false,error:{code,message}}` to stdout. Tool results retain their full
 shape. Legacy `tools [--json]`, `describe <tool>`, `call <tool> [JSON|-]`
-and `<tool_name> --parameter value` keep their existing exit codes.
+and `<tool_name> --parameter value` also exit 3 for missing databases on reads.
 `completions bash`, `completions zsh` and `completions fish` print shell scripts.
 
 ```sh

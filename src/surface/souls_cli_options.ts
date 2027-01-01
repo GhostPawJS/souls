@@ -72,14 +72,19 @@ export const soulsCliOptions: ToolCliOptions<SoulsDb> = {
 	version: soulsVersion,
 	description: 'Local cognitive identity and behavioral evidence engine',
 	tools: soulsSurfaceTools,
-	openContext: async (options) => {
-		return openSoulsDb(resolveSoulsDbPath(options.db === undefined ? {} : { flag: options.db }));
+	openContext: async (options, readOnly = false) => {
+		return openSoulsDb(resolveSoulsDbPath(options.db === undefined ? {} : { flag: options.db }), {
+			readOnly,
+		});
 	},
 	closeContext: (db) => db.close(),
 	commands: {
 		guides: soulsSkills,
 		mcp: async (options) => {
-			await serveSoulsMcp(options.db === undefined ? {} : { dbPath: options.db });
+			await serveSoulsMcp({
+				...(options.db === undefined ? {} : { dbPath: options.db }),
+				readOnly: !!options.readOnly,
+			});
 		},
 		skill: async () => {
 			return renderSkillMarkdown(soulsSkillSpec);

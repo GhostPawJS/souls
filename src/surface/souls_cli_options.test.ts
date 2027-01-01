@@ -107,8 +107,8 @@ test('CLI creates missing database parents and reports blocked parents as usage 
 		const blocker = join(dir, 'file');
 		writeFileSync(blocker, '');
 		for (const command of [
-			['search', 'Reviewer'],
-			['call', 'search_souls', '{"query":"Reviewer"}'],
+			['review', 'list'],
+			['call', 'review_souls', '{"view":"list"}'],
 		]) {
 			for (const blocked of [false, true]) {
 				const parent = join(dir, blocked ? 'file' : (command[0] as string), 'nested');

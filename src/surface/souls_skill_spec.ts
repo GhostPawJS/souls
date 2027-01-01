@@ -15,10 +15,25 @@ export const soulsSkillSpec = {
 	server: 'ghostpaw-souls',
 	about: `${soulsMcpInstructions}
 
+## Read-only access and migration
+
+The CLI and file-backed MCP server open \`search_souls\`, \`inspect_souls_item\` and
+\`review_traces\` read-only. This includes \`search\`, \`soul show\` and \`trace list\`.
+A missing database stays absent and the CLI exits 3. Reads leave older schemas
+unchanged and treat missing fields and tables as empty.
+
+Run \`ghostpaw-souls migrate --db ./souls.db\` to create or upgrade a database.
+It is safe to repeat. Write tools also initialize the schema automatically.
+\`review_souls\` opens writable for every view. \`review <soul> --no-change\`
+records a review.
+
+Use \`ghostpaw-souls --read-only search evidence\` or \`ghostpaw-souls mcp --read-only\`
+to refuse writes, including migration and review recording.
+
 ## Running inside sandboxed agent harnesses
 
-Inside a Codex CLI \`--sandbox workspace-write\` session, the database and its
-parent directory must be inside a writable root, including SQLite's \`-wal\` and
+Inside a Codex CLI \`--sandbox workspace-write\` session, writes and migrations
+require the database and its parent directory inside a writable root, including SQLite's \`-wal\` and
 \`-shm\` side files. A default DB under \`~/.ghostpaw\` outside those roots can fail
 with \`SQLITE_CANTOPEN\` or \`EPERM\` (often exit 70; directory creation failures
 may exit 2), even when normal shell permissions allow access. Put the DB inside the workspace with \`--db ./state/souls.db\`,
