@@ -5,6 +5,8 @@ The format follows [Keep a Changelog](https://keepachangelog.com/en/1.1.0/).
 
 ## [Unreleased]
 
+## [0.6.4] - 2027-01-01
+
 ### Added
 
 - `ghostpaw-souls migrate` creates or upgrades a database. `--read-only` rejects
@@ -265,7 +267,8 @@ All new checks are opt-in. Without strict mode, existing calls behave as in 0.4.
 - Provide tool definitions, skills, and the built-in Mentor identity.
 - Establish package configuration and CI and release workflows.
 
-[Unreleased]: https://github.com/GhostPawJS/souls/compare/v0.6.3...HEAD
+[Unreleased]: https://github.com/GhostPawJS/souls/compare/v0.6.4...HEAD
+[0.6.4]: https://github.com/GhostPawJS/souls/compare/v0.6.3...v0.6.4
 [0.6.3]: https://github.com/GhostPawJS/souls/compare/v0.6.2...v0.6.3
 [0.6.2]: https://github.com/GhostPawJS/souls/compare/v0.6.1...v0.6.2
 [0.6.1]: https://github.com/GhostPawJS/souls/compare/v0.6.0...v0.6.1
